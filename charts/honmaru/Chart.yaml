@@ -1,0 +1,15 @@
+apiVersion: v2
+name: honmaru
+description: Honmaru — WordPress-to-AI-CMS sample application for Sekisho
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - cms
+  - wordpress
+  - ai
+  - pgvector
+  - qdrant
+home: https://github.com/itanaka66/sekisho
+maintainers:
+  - name: Isamu Tanaka

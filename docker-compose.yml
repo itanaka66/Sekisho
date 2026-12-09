@@ -1,0 +1,71 @@
+services:
+  # ── Local Kubernetes (k3s) ──────────────────────────────────────────────────
+  # Writes kubeconfig to dev/kubeconfig/kubeconfig.yaml on startup.
+  # Set KUBECONFIG=$(pwd)/dev/kubeconfig/kubeconfig.yaml to use kubectl/helm.
+  # See ADR-0002 for why k3s-in-container was chosen.
+  k3s:
+    image: rancher/k3s:v1.29.3-k3s1
+    command:
+      - server
+      - --disable=traefik        # Sekisho installs its own Ingress via Helm
+      - --disable=servicelb
+      - --tls-san=127.0.0.1
+    privileged: true
+    tmpfs:
+      - /run
+      - /var/run
+    environment:
+      K3S_KUBECONFIG_OUTPUT: /output/kubeconfig.yaml
+      K3S_KUBECONFIG_MODE: "666"
+    volumes:
+      - k3s-server:/var/lib/rancher/k3s
+      - ./dev/kubeconfig:/output
+    ports:
+      - "6443:6443"
+    healthcheck:
+      test: ["CMD", "k3s", "kubectl", "get", "nodes"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  # ── PostgreSQL + pgvector ───────────────────────────────────────────────────
+  # Primary relational store for Honmaru.
+  # pgvector extension is available for SQL-level vector operations.
+  # Primary vector search is handled by Qdrant (see ADR-0003).
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: honmaru
+      POSTGRES_USER: honmaru
+      POSTGRES_PASSWORD: dev-only-change-in-prod
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U honmaru -d honmaru"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ── Qdrant (Vector DB) ──────────────────────────────────────────────────────
+  # Primary vector search engine for Honmaru semantic search and recommendations.
+  # Collection: honmaru_posts (created by migrate/wp_import.py).
+  qdrant:
+    image: qdrant/qdrant:v1.9.2
+    ports:
+      - "6333:6333"   # HTTP REST API
+      - "6334:6334"   # gRPC
+    volumes:
+      - qdrant-data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:6333/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  k3s-server:
+  postgres-data:
+  qdrant-data:

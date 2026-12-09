@@ -2,18 +2,22 @@
 
 ## M0 · Bootstrap ✅
 
-**Goal**: Establish the repository skeleton, documentation, and project conventions.
+**Goal**: Establish the repository skeleton, documentation, local dev environment, and project conventions.
 
 - [x] Apache-2.0 license
-- [x] CLAUDE.md (developer guide)
-- [x] docs/DESIGN.md (architecture)
+- [x] CLAUDE.md (developer guide + 旧 M0 からの引き継ぎ)
+- [x] docs/DESIGN.md (architecture including local dev, Qdrant)
 - [x] docs/MILESTONES.md (this file)
+- [x] docs/adr/ — ADR-0001〜0004
 - [x] README.md
 - [x] .gitignore
+- [x] docker-compose.yml (k3s + postgres + qdrant)
+- [x] dev/kubeconfig/ (k3s kubeconfig output directory)
 - [x] Go module for installer (`installer/`)
-- [x] Python project for Honmaru backend (`samples/honmaru/backend/`)
+- [x] Python project for Honmaru backend (`samples/honmaru/backend/`) with qdrant-client
 - [x] Next.js project for Honmaru frontend (`samples/honmaru/frontend/`)
-- [x] Helm chart skeleton (`charts/sekisho/`)
+- [x] Migration scripts placeholder (`samples/honmaru/migrate/`)
+- [x] Helm chart skeleton (`charts/sekisho/` + `charts/honmaru/`)
 - [x] GitHub Actions CI skeleton (`.github/workflows/ci.yml`)
 - [x] git tag `m0`
 

@@ -15,7 +15,11 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: "1.22"
-          cache-dependency-path: installer/go.sum
+          # go.sum is not committed in the skeleton; cache is skipped until go mod tidy runs in M1
+          cache: false
+      - name: Tidy
+        working-directory: installer
+        run: go mod tidy
       - name: Build
         working-directory: installer
         run: go build ./...
@@ -63,7 +67,7 @@ jobs:
           cache-dependency-path: samples/honmaru/frontend/package-lock.json
       - name: Install
         working-directory: samples/honmaru/frontend
-        run: npm ci
+        run: npm install
       - name: Type check
         working-directory: samples/honmaru/frontend
         run: npm run typecheck
@@ -84,3 +88,5 @@ jobs:
           version: "3.14.4"
       - name: Lint sekisho chart
         run: helm lint charts/sekisho
+      - name: Lint honmaru chart
+        run: helm lint charts/honmaru

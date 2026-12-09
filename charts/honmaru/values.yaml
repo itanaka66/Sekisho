@@ -1,0 +1,61 @@
+# Honmaru Helm chart — default values
+
+# -- Frontend (Next.js)
+frontend:
+  image:
+    repository: ghcr.io/itanaka66/honmaru-frontend
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+# -- Backend (FastAPI)
+backend:
+  image:
+    repository: ghcr.io/itanaka66/honmaru-backend
+    tag: latest
+    pullPolicy: IfNotPresent
+  replicas: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+  env:
+    # Embedding provider: openai | ollama
+    embeddingProvider: openai
+    # Only used when embeddingProvider=ollama
+    ollamaBaseUrl: http://ollama:11434
+
+# -- PostgreSQL
+postgres:
+  image: pgvector/pgvector:pg16
+  storage: 10Gi
+  database: honmaru
+  user: honmaru
+  # password is set via secretRef; never hard-code here
+  existingSecret: ""
+  existingSecretKey: postgres-password
+
+# -- Qdrant
+qdrant:
+  image:
+    repository: qdrant/qdrant
+    tag: v1.9.2
+  storage: 10Gi
+
+# -- Ingress
+ingress:
+  enabled: true
+  # host must match the domain configured in sekisho TLS
+  host: ""
+  # tlsSecret is auto-managed by cert-manager when left empty
+  tlsSecret: ""

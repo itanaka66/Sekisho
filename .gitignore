@@ -29,8 +29,11 @@ charts/*/*.tgz
 *.pem
 *.key
 *.crt
-kubeconfig
 *.kubeconfig
+
+# k3s generated kubeconfig (written by docker compose k3s service)
+# Keep the directory itself (.gitkeep); ignore only the generated YAML
+dev/kubeconfig/kubeconfig.yaml
 
 # OS
 .DS_Store

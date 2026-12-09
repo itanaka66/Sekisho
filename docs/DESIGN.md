@@ -9,7 +9,7 @@ Sekisho (関所) is a platform installer that turns a bare Kubernetes cluster in
 - One-command platform bootstrap on k3s or any CNCF-conformant cluster
 - Zero-trust network boundary at the Ingress level
 - TLS for all public-facing services, managed automatically or via user-provided certificates
-- A reference sample application (Honmaru) demonstrating AI-enhanced CMS capabilities
+- A reference sample application (Honmaru) demonstrating AI-enhanced CMS capabilities with both relational and vector search
 
 ## Non-Goals
 
@@ -42,23 +42,58 @@ Sekisho (関所) is a platform installer that turns a bare Kubernetes cluster in
  │ namespace │  │   tenants)  │  │         │
  └─────┬─────┘  └─────────────┘  └─────────┘
        │
-  ┌────┴──────────────────┐
-  │  Honmaru workloads    │
-  │  ┌────────────────┐   │
-  │  │  Next.js front │   │
-  │  │  (Deployment)  │   │
-  │  └────────────────┘   │
-  │  ┌────────────────┐   │
-  │  │  FastAPI back  │   │
-  │  │  (Deployment)  │   │
-  │  └────────────────┘   │
-  │  ┌────────────────┐   │
-  │  │  PostgreSQL    │   │
-  │  │  + pgvector    │   │
-  │  │  (StatefulSet) │   │
-  │  └────────────────┘   │
-  └───────────────────────┘
+  ┌────┴──────────────────────┐
+  │  Honmaru workloads        │
+  │  ┌────────────────┐       │
+  │  │  Next.js front │       │
+  │  │  (Deployment)  │       │
+  │  └────────────────┘       │
+  │  ┌────────────────┐       │
+  │  │  FastAPI back  │       │
+  │  │  (Deployment)  │       │
+  │  └────────────────┘       │
+  │  ┌────────────────┐       │
+  │  │  PostgreSQL    │       │
+  │  │  + pgvector    │       │
+  │  │  (StatefulSet) │       │
+  │  └────────────────┘       │
+  │  ┌────────────────┐       │
+  │  │  Qdrant        │       │
+  │  │  (StatefulSet) │       │
+  │  └────────────────┘       │
+  └───────────────────────────┘
 ```
+
+---
+
+## Local Development
+
+Sekisho uses Docker Compose to run the full stack locally. This avoids the need for a cloud cluster during development and CI.
+See [ADR-0001](adr/0001-local-dev-docker-compose.md) and [ADR-0002](adr/0002-k3s-in-container.md).
+
+### Services
+
+| Service | Image | Ports | Purpose |
+|---------|-------|-------|---------|
+| `k3s` | `rancher/k3s:v1.29.3-k3s1` | 6443 | Local Kubernetes node |
+| `postgres` | `pgvector/pgvector:pg16` | 5432 | Relational DB + pgvector |
+| `qdrant` | `qdrant/qdrant:v1.9.2` | 6333 (HTTP), 6334 (gRPC) | Vector search engine |
+
+### Quick start
+
+```bash
+# Full stack (k3s + postgres + qdrant)
+docker compose up -d
+
+# Databases only (backend dev without k3s)
+docker compose up -d postgres qdrant
+
+# Get k3s kubeconfig
+export KUBECONFIG=$(pwd)/dev/kubeconfig/kubeconfig.yaml
+kubectl get nodes
+```
+
+k3s writes its kubeconfig to `dev/kubeconfig/kubeconfig.yaml` on startup. `dev/kubeconfig/` is in `.gitignore`.
 
 ---
 
@@ -129,9 +164,9 @@ tls:
 Installs:
 - Next.js frontend Deployment + Service
 - FastAPI backend Deployment + Service
-- PostgreSQL StatefulSet with pgvector extension
+- PostgreSQL StatefulSet with pgvector extension + PersistentVolumeClaim
+- Qdrant StatefulSet + PersistentVolumeClaim
 - Ingress resource pointing to frontend (backend routes via path prefix `/api`)
-- PersistentVolumeClaim for PostgreSQL data
 
 ---
 
@@ -142,11 +177,13 @@ Honmaru (本丸, the main keep of a Japanese castle) is a reference application 
 ### Design goals
 
 - Full-fidelity import of WordPress XML export (posts, pages, categories, tags, authors, media)
-- Fast page delivery via Next.js static generation (ISR) backed by the FastAPI read API
-- AI-powered features using PostgreSQL pgvector for semantic search and content recommendations
-- Minimal operational complexity — one PostgreSQL instance with pgvector covers both relational and vector needs
+- Fast page delivery via Next.js ISR backed by the FastAPI read API
+- AI-powered features using **PostgreSQL** for relational data and **Qdrant** for vector search
+- Clear separation of concerns: PostgreSQL owns structured data, Qdrant owns embeddings
 
 ### Data model
+
+**PostgreSQL tables**
 
 ```
 posts          id, slug, title, body_html, author_id, published_at, status
@@ -155,10 +192,17 @@ terms          id, slug, name, taxonomy   (category / tag / custom)
 post_terms     post_id, term_id
 authors        id, login, display_name, email
 media          id, post_id, url, alt_text, mime_type
-embeddings     id, post_id, chunk_index, embedding vector(1536), chunk_text
 ```
 
-`embeddings.embedding` is a `vector(1536)` column (pgvector). The FastAPI service generates embeddings via the OpenAI embeddings API (or a compatible local model) during import and on new content.
+**Qdrant collection: `honmaru_posts`**
+
+```
+id        (UUID, matches posts.id)
+vector    float32[1536]   (OpenAI text-embedding-3-small or compatible)
+payload   { post_id, slug, title, chunk_index, chunk_text }
+```
+
+Each post body is split into chunks; each chunk is a separate vector point. Search returns chunk points, which are grouped by `post_id` before returning results.
 
 ### WordPress migration flow
 
@@ -168,28 +212,29 @@ wp-export.xml
      └─ migrate/wp_import.py
            ├─ Parse XML (posts, pages, media, taxonomies)
            ├─ Insert into PostgreSQL (posts, terms, authors, media)
-           ├─ Chunk post body text
-           ├─ Call embedding API for each chunk
-           └─ Insert into embeddings table
+           ├─ Chunk post body text (512-token windows, 64-token overlap)
+           ├─ Call embedding API (OpenAI / Ollama) for each chunk
+           └─ Upsert into Qdrant collection honmaru_posts
 ```
 
 ### Backend (FastAPI)
 
 Endpoints:
 
-| Method | Path | Description |
-|--------|------|-------------|
-| GET | `/api/posts` | List posts (paginated) |
-| GET | `/api/posts/{slug}` | Single post |
-| GET | `/api/search?q=` | Semantic search via pgvector cosine similarity |
-| GET | `/api/recommendations/{slug}` | Related posts via embedding nearest-neighbour |
-| GET | `/health` | Health check |
+| Method | Path | Store | Description |
+|--------|------|-------|-------------|
+| GET | `/api/posts` | PostgreSQL | List posts (paginated) |
+| GET | `/api/posts/{slug}` | PostgreSQL | Single post with metadata |
+| GET | `/api/search?q=` | Qdrant | Semantic search, returns ranked post slugs |
+| GET | `/api/recommendations/{slug}` | Qdrant | Nearest-neighbour posts by embedding |
+| GET | `/health` | — | Health check |
 
 ### Frontend (Next.js)
 
 - Pages: `/` (listing), `/[slug]` (post), `/search` (search results)
 - ISR with 60-second revalidation for post pages
-- Fetches data from FastAPI at build time and on revalidation
+- Fetches structured data from FastAPI `/api/posts` at build time
+- Search page calls `/api/search` at request time (no ISR)
 - Tailwind CSS for styling
 
 ---
@@ -206,7 +251,7 @@ All north-south traffic enters through the Ingress controller. Direct NodePort o
 
 Sekisho applies NetworkPolicy to every namespace it creates:
 - `sekisho-system`: only Ingress controller pods may receive external traffic
-- `honmaru`: frontend may reach backend; backend may reach PostgreSQL; no other pod-to-pod paths allowed by default
+- `honmaru`: frontend may reach backend; backend may reach PostgreSQL and Qdrant; no other pod-to-pod paths allowed by default
 
 ### Secrets
 

@@ -1,0 +1,13 @@
+Honmaru has been installed in namespace {{ .Release.Namespace }}.
+
+{{- if .Values.ingress.host }}
+URL: https://{{ .Values.ingress.host }}
+{{- else }}
+No ingress host set. Set ingress.host to expose the site.
+{{- end }}
+
+Migrate WordPress data:
+  cd samples/honmaru/migrate
+  python wp_import.py --xml wp-export.xml \
+    --pg-dsn postgresql://honmaru:<password>@<host>:5432/honmaru \
+    --qdrant-url http://<host>:6333
