@@ -1,0 +1,50 @@
+# Sekisho Helm chart — default values
+# All fields are documented here; override via --set or a values file.
+
+# -- Ingress controller selection
+ingress:
+  # controller selects which Ingress implementation to install.
+  # Allowed values: nginx | traefik
+  # Set to "traefik" on k3s clusters that already have Traefik running.
+  controller: nginx
+
+  nginx:
+    # enabled controls whether ingress-nginx sub-chart is deployed.
+    # Set to false if ingress-nginx is already installed in the cluster.
+    enabled: true
+
+  traefik:
+    # enabled controls whether Traefik sub-chart is deployed.
+    enabled: false
+
+# -- TLS certificate management
+tls:
+  # mode selects the certificate source.
+  # Allowed values: letsencrypt | custom
+  mode: letsencrypt
+
+  letsencrypt:
+    # email is required for Let's Encrypt registration (ACME).
+    email: ""
+    # server selects the ACME directory.
+    # Use "staging" to avoid rate limits during testing.
+    # Allowed values: prod | staging
+    server: prod
+
+  custom:
+    # certSecret is the name of an existing kubernetes.io/tls Secret.
+    # The installer creates this secret from --cert-file and --key-file.
+    certSecret: ""
+
+# -- cert-manager
+certManager:
+  # enabled installs cert-manager. Required for Let's Encrypt mode.
+  # Set to false only if cert-manager is already installed cluster-wide.
+  enabled: true
+  # installCRDs installs cert-manager CRDs (required on first install).
+  installCRDs: true
+
+# -- NetworkPolicy baseline
+networkPolicy:
+  # enabled applies a default-deny NetworkPolicy to sekisho-system.
+  enabled: true

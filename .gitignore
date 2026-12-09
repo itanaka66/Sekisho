@@ -1,0 +1,46 @@
+# Go
+installer/sekisho
+installer/sekisho.exe
+*.test
+*.out
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+.ruff_cache/
+.mypy_cache/
+dist/
+*.egg-info/
+.pytest_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# Helm
+charts/*/charts/
+charts/*/*.tgz
+
+# Kubernetes secrets / certs (never commit)
+*.pem
+*.key
+*.crt
+kubeconfig
+*.kubeconfig
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# Test / build artefacts
+coverage/
+htmlcov/
