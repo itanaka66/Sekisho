@@ -1,10 +1,13 @@
 # Honmaru Helm chart — default values
+# image.tag must always be set to a pinned digest or semver tag.
+# 'latest' is not allowed — it makes rollbacks impossible and is a supply-chain risk.
 
 # -- Frontend (Next.js)
 frontend:
   image:
     repository: ghcr.io/itanaka66/honmaru-frontend
-    tag: latest
+    # tag: ""  ← set this; e.g. "0.2.0" or "sha-abc1234". Never use 'latest'.
+    tag: "0.1.0"
     pullPolicy: IfNotPresent
   replicas: 1
   resources:
@@ -19,7 +22,8 @@ frontend:
 backend:
   image:
     repository: ghcr.io/itanaka66/honmaru-backend
-    tag: latest
+    # tag: ""  ← set this; e.g. "0.2.0" or "sha-abc1234". Never use 'latest'.
+    tag: "0.1.0"
     pullPolicy: IfNotPresent
   replicas: 1
   resources:
@@ -49,7 +53,7 @@ postgres:
 qdrant:
   image:
     repository: qdrant/qdrant
-    tag: v1.9.2
+    tag: v1.9.2    # always pinned; update explicitly when upgrading
   storage: 10Gi
 
 # -- Ingress

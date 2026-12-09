@@ -1,7 +1,7 @@
 # ADR-0001: ローカル開発に Docker Compose を使用する
 
 **Status**: Accepted
-**Date**: 2024-12-10
+**Date**: 2026-12-10
 
 ## Context
 

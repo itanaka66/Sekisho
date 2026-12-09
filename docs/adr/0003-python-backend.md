@@ -1,7 +1,7 @@
 # ADR-0003: Honmaru バックエンドに Python / FastAPI を採用する
 
 **Status**: Accepted
-**Date**: 2024-12-10
+**Date**: 2026-12-10
 
 ## Context
 

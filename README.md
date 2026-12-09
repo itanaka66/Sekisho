@@ -1,39 +1,48 @@
 # Sekisho (関所)
 
-**Sekisho** is a Kubernetes-native platform installer that sets up a production-ready web hosting environment with Ingress, TLS certificate management, and AI-capable application deployment.
+**Sekisho** は「AI は提案し、関所（ポリシー＋人の承認）が実行を決める」AI 防衛プラットフォームです。
+Kubernetes 上に Ingress・TLS・観測基盤・ローカル LLM 提案エンジン・承認 UI・ハッシュチェーン監査ログを段階的に構築します。
 
-The name 関所 (*sekisho*) means "checkpoint" or "barrier gate" in Japanese — reflecting the project's role as the controlled entry point to your Kubernetes infrastructure.
+The name 関所 (*sekisho*) means "checkpoint" or "barrier gate" in Japanese — an entry point where nothing passes without authorization.
 
-## Features
+## 設計思想
 
-- **Flexible Kubernetes support** — k3s (self-hosted, VPS, bare metal) or any CNCF-conformant cluster (EKS, GKE, AKS, kubeadm)
-- **Ingress selection** — ingress-nginx or Traefik, chosen at install time
-- **TLS management** — Let's Encrypt via cert-manager, or bring your own certificate
-- **Firewall boundary** — security enforced at the Ingress layer with NetworkPolicy
-- **Sample application: Honmaru** — a WordPress-to-AI-CMS migration demo using PostgreSQL + pgvector
+| 役割 | コンポーネント | 説明 |
+|------|--------------|------|
+| 守る対象 | **Honmaru** (本丸) | WordPress → AI CMS サンプルアプリ |
+| 入口管理 | **Otemon** (大手門) | HA LB 2台 + 仮想IP |
+| 見張り台 | **Yagura** (矢倉) | ログ・メトリクス収集 |
+| 目付役 | **Metsuke** (目付) | Ollama ローカル LLM による構造化提案 |
+| 奉行所 | **Bugyo** (奉行) | YAML ポリシー + 人の承認 UI |
+| 御用帳 | **Goyocho** (御用帳) | ハッシュチェーン監査ログ |
+| 石垣 | **Ishigaki** (石垣) | 模擬実行 → 本実行・最小権限 RBAC |
 
 ## Repository layout
 
 ```
-installer/          Go CLI — interactive installer that provisions the platform
-charts/sekisho/     Helm chart for the Sekisho control plane
-samples/honmaru/    Sample application (WordPress migration → AI-enhanced CMS)
-  backend/          Python FastAPI service (PostgreSQL + pgvector)
-  frontend/         Next.js TypeScript application
+installer/          Go CLI — interactive installer
+charts/sekisho/     Helm chart — Sekisho control plane
+charts/honmaru/     Helm chart — Honmaru sample application
+samples/honmaru/    Sample app (WordPress migration → AI-enhanced CMS)
+  backend/          Python FastAPI (PostgreSQL + Qdrant)
+  frontend/         Next.js TypeScript
   migrate/          WordPress XML → Honmaru import scripts
-docs/               Architecture and milestone documentation
+docs/               Architecture, milestones, ADRs
+dev/                Local development helpers
 ```
 
-## Quick start (development)
+## Quick start (local development)
 
 ```bash
-# Prerequisites: kubectl, helm ≥ 3.14, Go ≥ 1.22, Node.js ≥ 20, Python ≥ 3.12
+# 1. Generate passwords (once)
+bash dev/init.sh
 
-# Build the installer
-cd installer && go build -o sekisho .
+# 2. Start infrastructure (k3s + PostgreSQL + Qdrant)
+docker compose up -d
 
-# Run the interactive installer
-./sekisho install
+# 3. Use the local k3s cluster
+export KUBECONFIG=$(pwd)/dev/kubeconfig/kubeconfig.yaml
+kubectl get nodes
 ```
 
 See [docs/DESIGN.md](docs/DESIGN.md) for architecture details and [docs/MILESTONES.md](docs/MILESTONES.md) for the roadmap.

@@ -1,7 +1,7 @@
 # ADR-0002: k3s をコンテナ内で動かす
 
 **Status**: Accepted
-**Date**: 2024-12-10
+**Date**: 2026-12-10
 
 ## Context
 
