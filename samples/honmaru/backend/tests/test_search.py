@@ -47,7 +47,11 @@ async def test_search_returns_empty(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_search_returns_results(client: AsyncClient) -> None:
+async def test_search_returns_results(client: AsyncClient, db: AsyncSession) -> None:
+    # Create the post so DB status verification passes.
+    await _make_post(db, "foo")
+    await db.commit()
+
     client.app.state.embed.search = AsyncMock(
         return_value=[
             {"slug": "foo", "title": "Foo", "score": 0.95, "chunk_text": "foo text"},
@@ -87,11 +91,12 @@ async def test_recommendations_not_found(client: AsyncClient) -> None:
 @pytest.mark.asyncio
 async def test_recommendations_ok(client: AsyncClient, db: AsyncSession) -> None:
     post = await _make_post(db, "rec-source")
+    related = await _make_post(db, "related-1")
     await db.commit()
 
     client.app.state.embed.recommendations = AsyncMock(
         return_value=[
-            {"slug": "related-1", "title": "Related 1", "score": 0.9},
+            {"slug": related.slug, "title": related.title, "score": 0.9},
         ]
     )
     resp = await client.get(f"/api/recommendations/{post.slug}")
