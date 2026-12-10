@@ -32,6 +32,36 @@ jobs:
           working-directory: installer
           version: latest
 
+  installer-cross:
+    name: Go installer cross-compile
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+          - goos: darwin
+            goarch: amd64
+          - goos: darwin
+            goarch: arm64
+          - goos: windows
+            goarch: amd64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache: false
+      - name: Tidy
+        working-directory: installer
+        run: go mod tidy
+      - name: Cross-compile
+        working-directory: installer
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: go build -o sekisho-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.goos == 'windows' && '.exe' || '' }} .
+
   honmaru-backend:
     name: Honmaru backend (Python)
     runs-on: ubuntu-latest

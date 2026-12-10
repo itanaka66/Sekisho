@@ -39,39 +39,3 @@ func main() {
 		os.Exit(1)
 	}
 }
-
-func newInstallCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "install",
-		Short: "Bootstrap Sekisho on the current Kubernetes cluster",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			// TODO(M1): implement interactive install flow
-			fmt.Println("sekisho install — not yet implemented (target: M1)")
-			return nil
-		},
-	}
-}
-
-func newStatusCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "status",
-		Short: "Report the health of the installed platform",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			// TODO(M1): query cluster and report Ingress, cert, pod status
-			fmt.Println("sekisho status — not yet implemented (target: M1)")
-			return nil
-		},
-	}
-}
-
-func newUninstallCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "uninstall",
-		Short: "Remove Sekisho from the cluster",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			// TODO(M1): helm uninstall + namespace cleanup
-			fmt.Println("sekisho uninstall — not yet implemented (target: M1)")
-			return nil
-		},
-	}
-}
