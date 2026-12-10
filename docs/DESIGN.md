@@ -31,31 +31,31 @@ Sekisho (関所) is a platform installer that turns a bare Kubernetes cluster in
               └────────┬──────────┘
                        │  TLS terminated here
               ┌────────▼──────────┐
-              │  cert-manager     │  Let's Encrypt ACME
+              │  cert-manager     │  selfsigned CA / Let's Encrypt ACME
               │  (sekisho-system) │  or user-provided PEM
               └───────────────────┘
                        │
        ┌───────────────┼───────────────┐
        │               │               │
  ┌─────▼─────┐  ┌──────▼──────┐  ┌────▼────┐
- │  honmaru  │  │  (future    │  │  ...    │
- │ namespace │  │   tenants)  │  │         │
- └─────┬─────┘  └─────────────┘  └─────────┘
-       │
-  ┌────┴──────────────────────┐
-  │  Honmaru workloads        │
-  │  ┌────────────────┐       │
-  │  │  Next.js front │       │
-  │  │  (Deployment)  │       │
+ │  honmaru  │  │  monitoring │  │  ...    │
+ │ namespace │  │  namespace  │  │         │
+ └─────┬─────┘  └──────┬──────┘  └─────────┘
+       │                │
+  ┌────┴──────────────────────┐   ┌──────────────────────┐
+  │  Honmaru workloads        │   │  Node Exporter (DS)  │
+  │  ┌────────────────┐       │   │  Prometheus           │
+  │  │  Next.js front │       │   │  Grafana              │
+  │  │  (Deployment)  │       │   └──────────────────────┘
   │  └────────────────┘       │
-  │  ┌────────────────┐       │
-  │  │  FastAPI back  │       │
-  │  │  (Deployment)  │       │
-  │  └────────────────┘       │
-  │  ┌────────────────┐       │
-  │  │  PostgreSQL    │       │
-  │  │  + pgvector    │       │
-  │  │  (StatefulSet) │       │
+  │  ┌────────────────┐       │   ┌──────────────────────┐
+  │  │  FastAPI back  │       │   │  Wazuh Manager        │  (--profile wazuh)
+  │  │  (Deployment)  │       │   │  Wazuh Indexer        │
+  │  └────────────────┘       │   │  Wazuh Dashboard      │
+  │  ┌────────────────┐       │   │  Wazuh Agent sidecar  │
+  │  │  PostgreSQL    │       │   │  Alerts Collector     │
+  │  │  + pgvector    ◄───────┼───┤  (→ wazuh_alerts DB) │
+  │  │  (StatefulSet) │       │   └──────────────────────┘
   │  └────────────────┘       │
   │  ┌────────────────┐       │
   │  │  Qdrant        │       │
@@ -75,15 +75,62 @@ See [ADR-0001](adr/0001-local-dev-docker-compose.md) and [ADR-0002](adr/0002-k3s
 
 | Service | Image | Ports | Purpose |
 |---------|-------|-------|---------|
-| `k3s` | `rancher/k3s:v1.29.3-k3s1` | 6443 | Local Kubernetes node |
-| `postgres` | `pgvector/pgvector:pg16` | 5432 | Relational DB + pgvector |
-| `qdrant` | `qdrant/qdrant:v1.9.2` | 6333 (HTTP), 6334 (gRPC) | Vector search engine |
+| `k3s` | `rancher/k3s:v1.29.3-k3s1` | 127.0.0.1:6443 | Local Kubernetes node |
+| `postgres` | `pgvector/pgvector:pg16` | 127.0.0.1:5432 | Relational DB + pgvector |
+| `qdrant` | `qdrant/qdrant:v1.9.2` | 127.0.0.1:6333/6334 | Vector search engine |
+
+**Wazuh プロファイル** (`docker compose --profile wazuh up -d`):
+
+| Service | Image | Ports | Purpose |
+|---------|-------|-------|---------|
+| `wazuh-manager` | `wazuh/wazuh-manager:4.7.3` | 127.0.0.1:1514/1515/55000 | Wazuh Manager + API |
+| `wazuh-indexer` | `wazuh/wazuh-indexer:4.7.3` | 127.0.0.1:9200 | OpenSearch ベースのインデックス |
+| `wazuh-dashboard` | `wazuh/wazuh-dashboard:4.7.3` | 127.0.0.1:443 | Kibana ベースの管理 UI |
+| `wazuh-agent` | （postgres コンテナに同梱） | — | PostgreSQL ログの収集・フィルタリング |
+| `wazuh-collector` | （自作、既刊実装） | — | Wazuh アラート → PostgreSQL 書き込み |
+
+Wazuh は既定では起動しない。軽量な開発環境を保つため、明示的に `--profile wazuh` を指定する。
+
+### Linux ホスト前提条件（Wazuh Indexer）
+
+Wazuh Indexer は OpenSearch をベースとしており、**Linux カーネルの `vm.max_map_count` が 262144 以上**でないと起動しない。
+
+```bash
+# 一時的に設定（再起動で元に戻る）
+sudo sysctl -w vm.max_map_count=262144
+
+# 永続化（/etc/sysctl.conf に追記）
+echo 'vm.max_map_count=262144' | sudo tee -a /etc/sysctl.conf
+sudo sysctl -p
+```
+
+`dev/init.sh` は `--profile wazuh` 起動前に `vm.max_map_count` を確認し、
+262144 未満の場合は上記コマンドを案内して中断する。
+
+> macOS / Windows (Docker Desktop) ではホスト OS ではなく Docker VM 内で設定が必要。
+> Docker Desktop 4.x は起動時に自動設定するため通常は手動設定不要。
+
+### Wazuh 必要メモリ
+
+Wazuh を `--profile wazuh` で起動する場合、以下の RAM が必要:
+
+| コンポーネント | 最小 | 推奨 |
+|--------------|------|------|
+| Wazuh Manager | 1 GB | 2 GB |
+| Wazuh Indexer (OpenSearch) | 4 GB | 8 GB |
+| Wazuh Dashboard | 512 MB | 1 GB |
+| **合計** | **~6 GB** | **~11 GB** |
+
+Wazuh なし（既定構成）では k3s + postgres + qdrant の合計で **~2 GB** あれば動作する。
 
 ### Quick start
 
 ```bash
 # Full stack (k3s + postgres + qdrant)
 docker compose up -d
+
+# Wazuh SIEM を追加（要 vm.max_map_count=262144、RAM 6GB 以上）
+docker compose --profile wazuh up -d
 
 # Databases only (backend dev without k3s)
 docker compose up -d postgres qdrant
@@ -109,10 +156,11 @@ k3s writes its kubeconfig to `dev/kubeconfig/kubeconfig.yaml` on startup. `dev/k
 sekisho install
   │
   ├─ Detect cluster type (k3s / generic) or prompt user
-  ├─ Prompt: Ingress controller (ingress-nginx / Traefik)
+  ├─ Prompt: Ingress controller (nginx — 既定 / Traefik)
   ├─ Prompt: TLS mode
-  │     ├─ Let's Encrypt  → email address, staging/prod ACME
-  │     └─ Custom cert    → PEM file paths
+  │     ├─ selfsigned    → cert-manager SelfSigned CA (ドメイン不要、ローカル開発向け)
+  │     ├─ letsencrypt   → email address, staging(既定)/prod ACME
+  │     └─ custom        → PEM file paths
   ├─ Prompt: Deploy Honmaru sample? (yes/no)
   │
   ├─ helm upgrade --install sekisho charts/sekisho \
@@ -140,7 +188,7 @@ sekisho install
 
 Installs:
 - **ingress-nginx** or **Traefik** (sub-chart, enabled by value)
-- **cert-manager** with ClusterIssuer for Let's Encrypt (staging + prod)
+- **cert-manager** with ClusterIssuer（selfsigned CA / Let's Encrypt staging + prod）
 - **NetworkPolicy** baseline for `sekisho-system`
 
 Key values:
@@ -150,13 +198,12 @@ ingress:
   controller: nginx   # nginx | traefik
 
 tls:
-  mode: letsencrypt   # letsencrypt | custom
+  mode: selfsigned    # selfsigned | letsencrypt | custom
   letsencrypt:
     email: ""
-    server: prod      # prod | staging
+    server: staging   # staging | prod
   custom:
-    certFile: ""      # path to PEM cert (installer inlines at deploy time)
-    keyFile: ""       # path to PEM key
+    certSecret: ""    # 既存の kubernetes.io/tls Secret 名
 ```
 
 ### `charts/honmaru`
@@ -239,6 +286,117 @@ Endpoints:
 
 ---
 
+## Yagura — オブザーバビリティ & SIEM
+
+> 実装詳細は M6 チェックリスト ([MILESTONES.md](MILESTONES.md)) を参照。
+
+### メトリクス監視スタック
+
+| コンポーネント | 名前空間 | 役割 |
+|--------------|---------|------|
+| Node Exporter | `monitoring` (DaemonSet) | ホスト CPU / メモリ / ディスク メトリクス |
+| Prometheus | `monitoring` | メトリクス収集・アラート評価 |
+| Grafana | `monitoring` | ダッシュボード・アラート可視化 |
+
+### Wazuh SIEM 構成
+
+Wazuh は `docker compose --profile wazuh` で起動するオプションコンポーネント。
+
+#### PostgreSQL Agent + フィルター
+
+Honmaru の PostgreSQL コンテナには Wazuh Agent をサイドカーとして付与する。
+Agent は PostgreSQL のログを監視し、ログ転送前に次のフィルターを適用する:
+
+- **SQL フィルター**: `statement:` を含む行をドロップしてクエリ本文を送信しない
+  （既刊『AI自律型サイバー防御システム 構築マニュアル』実装を再利用）
+- **認証失敗ルール** rule 100100〜100106: 一定時間内の認証失敗を相関検知し
+  Wazuh アラートを発火する（既刊実装を再利用）
+
+#### Wazuh アラート Collector
+
+Collector は Wazuh Manager の REST API からアラートを取得し、PostgreSQL の
+`wazuh_alerts` スキーマに保存する。
+
+**セキュリティ設計**:
+
+```
+原則                  実装
+──────────────        ─────────────────────────────────────────
+最小権限ロール         wazuh_collector ロールは INSERT のみ
+                      SELECT / UPDATE / DELETE は GRANT しない
+TLS 接続              PostgreSQL 接続は sslmode=verify-full
+                      Wazuh API 接続は TLS 証明書検証あり
+fail-closed           Wazuh API または PostgreSQL に接続できない場合
+                      Collector は起動せず即座に終了する
+                      —「確認できないなら書かない」
+```
+
+---
+
+## Metsuke — ローカル LLM 構造化提案
+
+Yagura が収集したデータを Metsuke（目付）が読み、構造化提案 (YAML) を生成する。
+
+### 入力ソース
+
+| ソース | 取得方法 | 追加時期 |
+|--------|---------|---------|
+| Prometheus メトリクス | PromQL API | M7 |
+| Grafana ログサマリー | Loki API | M7 |
+| Wazuh アラート | `wazuh_alerts` スキーマ (PostgreSQL) | M7 |
+| Wazuh エージェント状態 | Wazuh REST API | M7 |
+
+### プロンプトインジェクション対策
+
+Wazuh アラートの `description` / `data` フィールドは外部入力（攻撃者が制御可能）。
+LLM に渡す前に:
+
+1. アラートフィールドをシステムプロンプトから分離し、ユーザーターンとして渡す
+2. 文字列長を上限（例: 2048 文字）でクリップ
+3. 制御文字・埋め込みプロンプト開始パターン（`<|`, `###`, `---` 等）をサニタイズ
+
+---
+
+## Bugyo — ポリシー & 承認
+
+### Wazuh RBAC との対応
+
+| Wazuh ロール | Bugyo 権限 |
+|-------------|-----------|
+| `wazuh-admin` | `bugyo-approver` — 承認・却下・ポリシー編集 |
+| `wazuh-readonly` | `bugyo-viewer` — 提案・アラートの閲覧のみ |
+
+Bugyo は Wazuh の JWT トークンを検証し、ロールを Kubernetes RBAC に変換する。
+
+---
+
+## Ishigaki — Action Gateway
+
+> 既刊『AI自律型サイバー防御システム 構築マニュアル』の Action Gateway 設計を反映。
+
+### 設計原則
+
+承認済み提案は **Action Gateway** を唯一の実行経路として通過する。
+直接 kubectl を呼び出すパスは存在しない。
+
+```
+Bugyo 承認キュー
+      │
+      ▼
+ Action Gateway
+  ├─ dry-run フェーズ:  kubectl apply --dry-run=server
+  │   └─ 差分を Bugyo UI に表示 → 人が最終確認
+  └─ 本実行フェーズ:  kubectl / helm（人が最終承認後のみ）
+      ├─ 最小権限 ServiceAccount で実行
+      ├─ シェルコマンド直接実行・eval 禁止
+      └─ 結果（成功 / 失敗 / ロールバック）を Goyocho に記録
+```
+
+**fail-closed**: Gateway が停止・到達不能のとき、Bugyo は承認キューへの書き込みを拒否する。
+提案はキューに積まれたまま保留され、Gateway 復旧後に処理される。
+
+---
+
 ## Security
 
 ### Firewall boundary: Ingress
@@ -252,12 +410,14 @@ All north-south traffic enters through the Ingress controller. Direct NodePort o
 Sekisho applies NetworkPolicy to every namespace it creates:
 - `sekisho-system`: only Ingress controller pods may receive external traffic
 - `honmaru`: frontend may reach backend; backend may reach PostgreSQL and Qdrant; no other pod-to-pod paths allowed by default
+- `monitoring`: Prometheus may scrape all namespaces; Grafana may query Prometheus; no inbound traffic from other namespaces by default
 
 ### Secrets
 
-- Certificates are stored as Kubernetes TLS secrets managed by cert-manager (Let's Encrypt) or created by the installer from user-provided PEM files
+- Certificates are stored as Kubernetes TLS secrets managed by cert-manager (selfsigned CA / Let's Encrypt) or created by the installer from user-provided PEM files
 - Database credentials are stored as Kubernetes Secrets; never in `values.yaml` or committed files
 - The installer generates random passwords at install time and prints them once
+- Wazuh 認証情報（Manager API キー、Indexer パスワード）は `docker compose --profile wazuh` 起動時に `dev/init.sh` で生成し `.env` に保存する
 
 ---
 
@@ -265,9 +425,14 @@ Sekisho applies NetworkPolicy to every namespace it creates:
 
 At install time the user chooses:
 
-**Let's Encrypt (default)**
+**Self-signed CA（既定、ローカル開発向け）**
+- cert-manager に SelfSigned ClusterIssuer を作成し、自己署名 CA 証明書を発行
+- CA 証明書を OS のトラストストアに追加することでブラウザ警告を消せる
+- 公開ドメイン不要 — ローカル k3s 環境でそのまま動作する
+
+**Let's Encrypt**
 - cert-manager is installed with a `ClusterIssuer` pointing to Let's Encrypt ACME v2
-- Staging issuer available for testing (avoids rate limits)
+- **Staging が既定**: 本番ドメインで試す前にステージングで検証する（レートリミット回避）
 - Certificates auto-renew 30 days before expiry
 
 **User-provided certificate**

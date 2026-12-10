@@ -27,8 +27,8 @@
 **Goal**: `sekisho install` が k3s またはジェネリック Kubernetes クラスタに Sekisho を一発展開する。
 
 - [ ] クラスタ種別の自動検出（k3s / generic）とオーバーライドフラグ
-- [ ] 対話プロンプト: Ingress コントローラー選択 (ingress-nginx / Traefik)
-- [ ] 対話プロンプト: TLS モード (Let's Encrypt メール入力 / カスタム PEM パス)
+- [ ] 対話プロンプト: Ingress コントローラー選択 (ingress-nginx — nginx が既定 / Traefik)
+- [ ] 対話プロンプト: TLS モード (selfsigned / Let's Encrypt メール入力 / カスタム PEM パス)
 - [ ] 対話プロンプト: Honmaru サンプル展開 (yes/no)
 - [ ] `helm upgrade --install` で Sekisho チャートを適用
 - [ ] `sekisho status` コマンド（Ingress Ready・証明書発行済・Pod 正常を表示）
@@ -91,16 +91,35 @@
 
 ---
 
-## M6 · Yagura (矢倉) — ログ・メトリクス収集
+## M6 · Yagura (矢倉) — ログ・メトリクス・SIEM
 
-**Goal**: 決定論的かつ改ざん困難なオブザーバビリティ基盤。Metsuke (M7) の入力を提供する。
+**Goal**: 決定論的かつ改ざん困難なオブザーバビリティ基盤と SIEM。Metsuke (M7) の入力を提供する。
 
-- [ ] Prometheus + Loki を `monitoring` 名前空間に Helm でデプロイ
-- [ ] 全 Sekisho / Honmaru コンポーネントから Prometheus メトリクスを収集
-- [ ] Loki によるログ集約（標準出力 → 構造化 JSON）
-- [ ] 決定論的集計: メトリクス値は冪等なカウンタ/ゲージのみ（float 合計を避ける設計）
+### メトリクス監視
+
+- [ ] Node Exporter を全ノードに DaemonSet で展開
+- [ ] Prometheus を `monitoring` 名前空間に Helm でデプロイ（Node Exporter + Kubernetes メトリクスを収集）
+- [ ] Grafana をデプロイし、Kubernetes / Honmaru ダッシュボードを設定
 - [ ] アラートルール: 異常レスポンス率・Pod クラッシュ・ディスク使用率
 - [ ] `sekisho status` にメトリクス概要を追加
+
+### Wazuh SIEM（`docker compose --profile wazuh`）
+
+> 既刊『AI自律型サイバー防御システム 構築マニュアル』の構成を組み込む。
+
+- [ ] `docker-compose.yml` に `wazuh` プロファイルを追加:
+      Wazuh Manager・Wazuh Indexer・Wazuh Dashboard（公式 Docker Compose 構成）。
+      `docker compose up -d`（プロファイル未指定）では起動しない — 軽量構成を既定に保つ。
+- [ ] Linux ホスト前提条件チェック: `vm.max_map_count` が 262144 未満の場合は
+      起動をブロックし設定方法を案内する（`dev/init.sh` に自動チェックを追加）。
+- [ ] Honmaru PostgreSQL コンテナに Wazuh Agent をサイドカーとして付与:
+      - SQL 文（`statement:` を含む行）をログ転送前に除去するフィルター（既刊実装を再利用）
+      - 認証失敗の相関検知ルール: rule 100100〜100106（既刊実装を再利用）
+- [ ] Wazuh アラート → PostgreSQL 専用スキーマ (`wazuh_alerts`) へ保存する Collector:
+      - 最小権限ロール: `INSERT` のみ付与 — `SELECT` / `UPDATE` / `DELETE` は GRANT しない
+      - TLS 接続（証明書検証あり、`verify-full`）
+      - Wazuh API または PostgreSQL に接続できないときは起動しない（fail-closed）
+      - 既刊実装を再利用
 - [ ] git tag `m6`
 
 ---
@@ -113,9 +132,14 @@
 - [ ] Ollama デプロイモード: `bundled`（Sekisho が同梱）/ `external`（URL 指定）/ `none`（無効）
 - [ ] インストール時プロンプトでモードを選択
 - [ ] 提案スキーマ定義 (`docs/proposal-schema.yaml`): アクション種別・対象・根拠・信頼度
-- [ ] Yagura からメトリクス・ログサマリーを取得し LLM に投入
+- [ ] 入力ソース:
+      - Prometheus / Grafana からメトリクス・ログサマリー
+      - **Wazuh アラート**（`wazuh_alerts` スキーマ経由、M6 Collector が書き込んだデータ）
+      - **Wazuh API**（リアルタイムのエージェント状態・アクティブアラートの照会）
 - [ ] 構造化出力 (JSON/YAML) の Pydantic バリデーション
-- [ ] プロンプトインジェクション対策: 入力をシステムプロンプトから分離、文字列長・文字種制限
+- [ ] プロンプトインジェクション対策:
+      - Wazuh アラート本文はシステムプロンプトから分離し、ユーザーターンとして渡す
+      - アラートフィールドの文字列長・文字種を制限してから LLM に投入
 - [ ] 提案は「提案キュー」に積むだけ — 自動実行しない
 - [ ] git tag `m7`
 
@@ -128,7 +152,10 @@
 - [ ] ポリシー形式定義 (`policy/` ディレクトリ, YAML): アクション許可リスト・承認者ロール・タイムアウト
 - [ ] ポリシーバリデーター（CI で自動チェック）
 - [ ] 承認 UI: 未決の提案一覧・詳細・承認 / 却下ボタン
-- [ ] 承認 UI は Kubernetes RBAC の `bugyo-approver` ClusterRole を持つユーザーのみ操作可
+- [ ] Kubernetes RBAC と Wazuh RBAC の対応付け:
+      - Kubernetes `bugyo-approver` ClusterRole を持つユーザーのみ承認 UI を操作可
+      - Wazuh の `wazuh-admin` ロールを持つユーザーを `bugyo-approver` にマッピング
+      - 読み取り専用の `wazuh-readonly` は Bugyo UI の閲覧のみ許可（承認・却下不可）
 - [ ] 提案 → 承認 → Ishigaki (M10) 実行キューへの一方向フロー
 - [ ] タイムアウト: 未承認提案は設定時間後に自動却下
 - [ ] git tag `m8`
@@ -150,9 +177,21 @@
 
 ## M10 · Ishigaki (石垣) — 模擬実行→本実行・最小権限 RBAC
 
-**Goal**: 承認済み提案を「まず模擬実行で確認し、人が承認してから本実行」するフロー。最小権限 RBAC で爆発半径を最小化する。
+**Goal**: 承認済み提案を「まず模擬実行で確認し、人が承認してから本実行」するフロー。
+最小権限 RBAC で爆発半径を最小化する。
 
-- [ ] `dry-run` フェーズ: `kubectl apply --dry-run=server` でマニフェスト検証、差分を表示
+### Action Gateway（既刊『AI自律型サイバー防御システム 構築マニュアル』の設計を反映）
+
+Bugyo が承認した提案は **Action Gateway** を唯一の実行経路として通過する。
+Gateway が停止・不到達のときは実行がブロックされる（fail-closed）。
+
+- [ ] Action Gateway の実装:
+      - 承認済み提案を「実行キュー」から逐次取り出し、`kubectl` / `helm` のみで実行
+      - シェルコマンドの直接実行・任意コード評価は禁止
+      - 実行前に `--dry-run=server` で差分検証、結果を Bugyo UI に表示
+      - Bugyo の最終承認後に本実行
+      - 最小権限 ServiceAccount（操作対象の名前空間・リソース種別に限定した ClusterRole）
+      - Gateway が到達不能なとき Bugyo は承認キューを受け付けない（fail-closed）
 - [ ] `dry-run` 結果を Bugyo UI に表示 → 人が最終承認
 - [ ] 本実行フェーズ: 承認後に実際の kubectl / helm を適用
 - [ ] 各コンポーネント用の最小権限 ServiceAccount + ClusterRole/Role 定義
@@ -166,8 +205,9 @@
 
 **Goal**: AI 防衛システム全体に対する敵対的テストで穴を発見・修正する。
 
-- [ ] プロンプトインジェクション: Yagura ログ経由で Metsuke に悪意ある命令を混入させる再現テスト
-- [ ] ポリシーバイパス: 正規承認フローを迂回して Ishigaki を直接呼び出せないか検証
+- [ ] プロンプトインジェクション: Wazuh アラート経由で Metsuke に悪意ある命令を混入させる再現テスト
+- [ ] プロンプトインジェクション: Yagura ログ経由の同様テスト
+- [ ] ポリシーバイパス: 正規承認フローを迂回して Action Gateway / Ishigaki を直接呼び出せないか検証
 - [ ] 監査ログ改ざん: Goyocho のハッシュチェーン整合性チェックの突破テスト
 - [ ] RBAC 昇格: 最小権限 ServiceAccount からのエスカレーション試行
 - [ ] DoS / レートリミット: Metsuke への大量リクエストによる提案キュー枯渇
