@@ -157,7 +157,7 @@ class EmbedService:
         return indexed
 
     async def index_post(self, post: Post) -> None:
-        """Generate embeddings for all chunks of post.body_html and upsert. No-op for non-published posts."""
+        """Embed post.body_html chunks and upsert to Qdrant; no-op if status != 'publish'."""
         if post.status != "publish":
             return
         plain = _strip_html(post.body_html or "")
