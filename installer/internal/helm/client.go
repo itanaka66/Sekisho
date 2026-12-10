@@ -10,6 +10,7 @@
 package helm
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -20,14 +21,21 @@ import (
 	"helm.sh/helm/v3/pkg/cli"
 	"helm.sh/helm/v3/pkg/release"
 
+	corev1 "k8s.io/api/core/v1"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/tools/clientcmd"
+
 	"github.com/itanaka66/sekisho/internal/config"
 )
 
 // Client wraps helm actions scoped to a single namespace.
 type Client struct {
-	cfg       *action.Configuration
-	namespace string
-	out       io.Writer
+	cfg        *action.Configuration
+	namespace  string
+	kubeconfig string
+	out        io.Writer
 }
 
 // New returns a Client initialised for the given namespace.
@@ -40,17 +48,19 @@ func New(namespace, kubeconfig string, out io.Writer) (*Client, error) {
 	}
 
 	cfg := new(action.Configuration)
-	logf := func(format string, v ...interface{}) {
-		// Helm debug output is suppressed unless the caller redirects out explicitly.
-	}
+	logf := func(format string, v ...interface{}) {}
 	if err := cfg.Init(settings.RESTClientGetter(), namespace, os.Getenv("HELM_DRIVER"), logf); err != nil {
 		return nil, fmt.Errorf("helm init (ns=%s): %w", namespace, err)
 	}
-	return &Client{cfg: cfg, namespace: namespace, out: out}, nil
+	return &Client{cfg: cfg, namespace: namespace, kubeconfig: kubeconfig, out: out}, nil
 }
 
-// Install performs helm upgrade --install --create-namespace --wait.
+// Install performs helm upgrade --install --wait, creating the namespace first if needed.
 func (c *Client) Install(releaseName, chartPath string, vals map[string]interface{}) (*release.Release, error) {
+	if err := c.ensureNamespace(); err != nil {
+		return nil, fmt.Errorf("ensure namespace %q: %w", c.namespace, err)
+	}
+
 	chart, err := loader.Load(chartPath)
 	if err != nil {
 		return nil, fmt.Errorf("load chart %q: %w", chartPath, err)
@@ -59,7 +69,6 @@ func (c *Client) Install(releaseName, chartPath string, vals map[string]interfac
 	up := action.NewUpgrade(c.cfg)
 	up.Install = true
 	up.Namespace = c.namespace
-	up.CreateNamespace = true
 	up.Wait = true
 	up.Timeout = 5 * time.Minute
 	// Fetch sub-chart tarballs (ingress-nginx, cert-manager) if not present.
@@ -83,6 +92,31 @@ func (c *Client) Uninstall(releaseName string) error {
 	un.Wait = true
 	un.Timeout = 3 * time.Minute
 	_, err := un.Run(releaseName)
+	return err
+}
+
+// ensureNamespace creates c.namespace if it does not already exist.
+func (c *Client) ensureNamespace() error {
+	restCfg, err := clientcmd.BuildConfigFromFlags("", c.kubeconfig)
+	if err != nil {
+		return err
+	}
+	cs, err := kubernetes.NewForConfig(restCfg)
+	if err != nil {
+		return err
+	}
+	_, err = cs.CoreV1().Namespaces().Get(context.Background(), c.namespace, metav1.GetOptions{})
+	if err == nil {
+		return nil // already exists
+	}
+	if !k8serrors.IsNotFound(err) {
+		return err
+	}
+	ns := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: c.namespace}}
+	_, err = cs.CoreV1().Namespaces().Create(context.Background(), ns, metav1.CreateOptions{})
+	if k8serrors.IsAlreadyExists(err) {
+		return nil // race: created between Get and Create
+	}
 	return err
 }
 
@@ -118,7 +152,7 @@ func ValuesFromConfig(ic *config.InstallConfig) map[string]interface{} {
 		}
 	case "custom":
 		vals["tls"].(map[string]interface{})["custom"] = map[string]interface{}{
-			"certSecret": ic.CertFile, // installer creates the secret; this is a placeholder
+			"certSecret": ic.CertFile,
 		}
 	// selfsigned: no extra values needed; the chart creates the SelfSigned issuer.
 	}
