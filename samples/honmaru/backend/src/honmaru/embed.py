@@ -11,6 +11,9 @@ from openai import AsyncOpenAI
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.models import (
     Distance,
+    FieldCondition,
+    Filter,
+    MatchValue,
     PointStruct,
     VectorParams,
 )
@@ -120,8 +123,43 @@ class EmbedService:
     async def close(self) -> None:
         await self._qdrant.close()
 
+    async def delete_post(self, post_id: uuid.UUID) -> None:
+        """Remove all Qdrant points for a post (call when a post transitions to non-publish)."""
+        await self._qdrant.delete(
+            collection_name=COLLECTION,
+            points_selector=Filter(
+                must=[
+                    FieldCondition(
+                        key="post_id",
+                        match=MatchValue(value=str(post_id)),
+                    )
+                ]
+            ),
+        )
+
+    async def indexed_post_ids(self) -> set[str]:
+        """Return the set of post_id strings currently indexed in Qdrant."""
+        indexed: set[str] = set()
+        offset = None
+        while True:
+            points, next_offset = await self._qdrant.scroll(
+                collection_name=COLLECTION,
+                with_payload=["post_id"],
+                limit=100,
+                offset=offset,
+            )
+            for p in points:
+                if p.payload and "post_id" in p.payload:
+                    indexed.add(str(p.payload["post_id"]))
+            if next_offset is None:
+                break
+            offset = next_offset
+        return indexed
+
     async def index_post(self, post: Post) -> None:
-        """Generate embeddings for all chunks of post.body_html and upsert."""
+        """Generate embeddings for all chunks of post.body_html and upsert. No-op for non-published posts."""
+        if post.status != "publish":
+            return
         plain = _strip_html(post.body_html or "")
         chunks = chunk_text(plain)
         points: list[PointStruct] = []
@@ -186,15 +224,12 @@ class EmbedService:
         # Find point IDs for this post.
         raw = hashlib.sha256(f"{post_id}:0".encode()).digest()[:16]
         anchor_id = str(uuid.UUID(bytes=raw))
-        try:
-            result = await self._qdrant.query_points(
-                collection_name=COLLECTION,
-                query=anchor_id,       # query by existing point ID
-                limit=limit + 1,       # exclude the post itself
-                with_payload=True,
-            )
-        except Exception:
-            return []
+        result = await self._qdrant.query_points(
+            collection_name=COLLECTION,
+            query=anchor_id,       # query by existing point ID
+            limit=limit + 1,       # exclude the post itself
+            with_payload=True,
+        )
 
         post_id_str = str(post_id)
         seen: dict[str, dict[str, Any]] = {}

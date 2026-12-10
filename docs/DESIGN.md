@@ -379,7 +379,7 @@ services:
 
 **必要条件**: NVIDIA GPU、CUDA ドライバー、nvidia-container-toolkit。
 GPU なしの場合は CPU でも動作するが、推論速度は大幅に低下する
-（Llama 3.1 8B 相当で GPU 約 5 token/s、CPU 約 1 token/s が目安）。
+（推論速度はモデル・ハードウェア・量子化設定に依存するため要実測）。
 
 ### 入力ソース
 

@@ -28,8 +28,17 @@ async def recommendations(
         raise HTTPException(status_code=404, detail="Post not found")
 
     service = request.app.state.embed
-    recs = await service.recommendations(post.id, limit=limit)
-    return RecommendationsResponse(
-        items=[RecommendationItem(**r) for r in recs],
-        source_slug=slug,
-    )
+    # Fetch extra candidates so filtered results still fill limit.
+    recs = await service.recommendations(post.id, limit=limit * 2)
+
+    # Second defense: verify returned slugs are published in DB.
+    rec_slugs = [r["slug"] for r in recs]
+    published: set[str] = set()
+    if rec_slugs:
+        rows = await db.execute(
+            select(Post.slug).where(Post.slug.in_(rec_slugs), Post.status == "publish")
+        )
+        published = {row[0] for row in rows}
+
+    items = [RecommendationItem(**r) for r in recs if r["slug"] in published][:limit]
+    return RecommendationsResponse(items=items, source_slug=slug)

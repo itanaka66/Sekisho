@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     qdrant_url: str = "http://localhost:6333"
 
     # Embedding provider: "openai" or "ollama"
-    embedding_provider: str = "openai"
+    embedding_provider: str = "ollama"
 
     # OpenAI (used when embedding_provider="openai")
     openai_api_key: str = ""
@@ -24,8 +24,8 @@ class Settings(BaseSettings):
     ollama_embedding_model: str = "nomic-embed-text"
 
     # Vector dimensions must match the chosen model.
-    # text-embedding-3-small: 1536  |  nomic-embed-text: 768
-    embedding_dimensions: int = 1536
+    # nomic-embed-text (ollama default): 768  |  text-embedding-3-small: 1536
+    embedding_dimensions: int = 768
 
     model_config = {"env_prefix": "HONMARU_", "env_file": ".env", "extra": "ignore"}
 

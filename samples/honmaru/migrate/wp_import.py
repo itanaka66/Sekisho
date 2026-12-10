@@ -9,10 +9,11 @@
 """Import a WordPress XML export into the Honmaru PostgreSQL database.
 
 Usage:
-    python wp_import.py <wp-export.xml>
+    python wp_import.py import <wp-export.xml> [--embed]
+    python wp_import.py reindex [--force]
 
 Environment variables:
-    DATABASE_URL — SQLAlchemy async URL (default: postgresql+asyncpg://honmaru:honmaru@localhost:5432/honmaru)
+    DATABASE_URL — SQLAlchemy async URL
 """
 
 import asyncio
@@ -262,7 +263,9 @@ async def run(xml_path: str, embed: bool = False) -> None:
     log.info("Done — imported %d new posts", imported)
 
     if embed and new_posts:
-        await _embed_posts(new_posts)
+        publish_posts = [p for p in new_posts if p.status == "publish"]
+        if publish_posts:
+            await _embed_posts(publish_posts)
 
 
 async def _embed_posts(posts: list[Post]) -> None:
@@ -280,19 +283,74 @@ async def _embed_posts(posts: list[Post]) -> None:
     log.info("Indexing complete")
 
 
+async def run_reindex(force: bool = False) -> None:
+    db_url = os.environ.get("DATABASE_URL")
+    if not db_url:
+        print("Error: DATABASE_URL environment variable is not set", file=sys.stderr)
+        sys.exit(1)
+    engine = create_async_engine(db_url)
+    session_factory: async_sessionmaker[AsyncSession] = async_sessionmaker(
+        engine, expire_on_commit=False
+    )
+
+    from honmaru.embed import EmbedService  # noqa: PLC0415
+    from honmaru.settings import settings  # noqa: PLC0415
+
+    service = EmbedService(settings)
+    await service.setup()
+
+    async with session_factory() as session:
+        result = await session.execute(select(Post).where(Post.status == "publish"))
+        all_posts = list(result.scalars())
+
+    log.info("Found %d published posts in database", len(all_posts))
+
+    if force:
+        posts_to_index = all_posts
+        log.info("Force mode: re-indexing all %d posts", len(posts_to_index))
+    else:
+        indexed = await service.indexed_post_ids()
+        posts_to_index = [p for p in all_posts if str(p.id) not in indexed]
+        log.info("Missing from Qdrant: %d posts", len(posts_to_index))
+
+    for post in posts_to_index:
+        log.info("  Indexing %s", post.slug)
+        await service.index_post(post)
+
+    await service.close()
+    await engine.dispose()
+    log.info("Reindex complete — indexed %d posts", len(posts_to_index))
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     import argparse  # noqa: PLC0415
 
-    parser = argparse.ArgumentParser(description="Import WordPress XML into Honmaru")
-    parser.add_argument("xml_path", help="Path to the WordPress export XML file")
-    parser.add_argument(
+    parser = argparse.ArgumentParser(description="Honmaru data management")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    import_cmd = subparsers.add_parser("import", help="Import WordPress XML export into Honmaru")
+    import_cmd.add_argument("xml_path", help="Path to the WordPress export XML file")
+    import_cmd.add_argument(
         "--embed",
         action="store_true",
         help="Index imported posts into Qdrant after import (requires HONMARU_* settings)",
     )
+
+    reindex_cmd = subparsers.add_parser(
+        "reindex", help="Index published posts missing from Qdrant"
+    )
+    reindex_cmd.add_argument(
+        "--force",
+        action="store_true",
+        help="Re-index all published posts, even those already indexed",
+    )
+
     args = parser.parse_args()
-    asyncio.run(run(args.xml_path, embed=args.embed))
+    if args.command == "import":
+        asyncio.run(run(args.xml_path, embed=args.embed))
+    else:
+        asyncio.run(run_reindex(force=args.force))
 
 
 if __name__ == "__main__":
