@@ -99,6 +99,8 @@ jobs:
         working-directory: samples/honmaru/backend
         env:
           TEST_DATABASE_URL: postgresql+asyncpg://honmaru:honmaru@localhost:5432/honmaru_test
+          # settings.py requires HONMARU_DATABASE_URL; point it at the test DB.
+          HONMARU_DATABASE_URL: postgresql+asyncpg://honmaru:honmaru@localhost:5432/honmaru_test
         run: pytest
 
   honmaru-frontend:
@@ -124,6 +126,14 @@ jobs:
         working-directory: samples/honmaru/frontend
         run: npm test
 
+  honmaru-backend-image:
+    name: Honmaru backend image (build check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker build -t honmaru-backend:ci samples/honmaru/backend
+
   helm:
     name: Helm lint
     runs-on: ubuntu-latest
@@ -132,6 +142,8 @@ jobs:
       - uses: azure/setup-helm@v4
         with:
           version: "3.14.4"
+      - name: Update sekisho chart dependencies
+        run: helm dependency update charts/sekisho
       - name: Lint sekisho chart
         run: helm lint charts/sekisho
       - name: Lint honmaru chart

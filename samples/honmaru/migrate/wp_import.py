@@ -20,7 +20,7 @@ import logging
 import os
 import sys
 import uuid
-import xml.etree.ElementTree as ET
+import defusedxml.ElementTree as ET  # type: ignore[import-untyped]
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
@@ -229,10 +229,10 @@ async def import_posts(
 
 
 async def run(xml_path: str) -> None:
-    db_url = os.getenv(
-        "DATABASE_URL",
-        "postgresql+asyncpg://honmaru:honmaru@localhost:5432/honmaru",
-    )
+    db_url = os.environ.get("DATABASE_URL")
+    if not db_url:
+        print("Error: DATABASE_URL environment variable is not set", file=sys.stderr)
+        sys.exit(1)
     engine = create_async_engine(db_url)
     session_factory: async_sessionmaker[AsyncSession] = async_sessionmaker(
         engine, expire_on_commit=False

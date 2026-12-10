@@ -1,7 +1,12 @@
 {{- if .Values.networkPolicy.enabled }}
 ---
 # Default-deny ingress for the sekisho-system namespace.
-# Pods must explicitly allow traffic via additional NetworkPolicy rules.
+# Note: cert-manager and ingress-nginx run in their own namespaces (cert-manager /
+# ingress-nginx) via sub-charts, so they are NOT affected by this policy.
+# This namespace currently holds only cluster-scoped resources (ClusterIssuer,
+# Certificate hooks), so no pod ingress is blocked in practice today.
+# When workload pods are added to sekisho-system (Yagura, Metsuke …), add
+# explicit allow NetworkPolicy rules alongside this deny.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

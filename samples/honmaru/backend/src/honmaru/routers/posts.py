@@ -52,7 +52,7 @@ async def get_post(
 ) -> PostDetail:
     result = await db.execute(
         select(Post)
-        .where(Post.slug == slug)
+        .where(Post.slug == slug, Post.status == "publish")
         .options(selectinload(Post.author))
     )
     post = result.scalar_one_or_none()

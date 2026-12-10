@@ -1,12 +1,12 @@
 """Application settings loaded from environment variables."""
 
+from pydantic import Field
 from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    database_url: str = (
-        "postgresql+asyncpg://honmaru:honmaru@localhost:5432/honmaru"
-    )
+    # Required: set HONMARU_DATABASE_URL (e.g. in .env or the environment).
+    database_url: str = Field(...)
     debug: bool = False
 
     model_config = {"env_prefix": "HONMARU_", "env_file": ".env", "extra": "ignore"}
