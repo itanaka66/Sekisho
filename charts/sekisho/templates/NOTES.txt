@@ -3,14 +3,26 @@ Sekisho has been installed in namespace {{ .Release.Namespace }}.
 Ingress controller : {{ .Values.ingress.controller }}
 TLS mode           : {{ .Values.tls.mode }}
 
+{{- if eq .Values.tls.mode "selfsigned" }}
+
+TLS issuer  : sekisho-selfsigned-ca  (self-signed CA, local dev)
+To trust the CA in your browser, export it and add it to the OS trust store:
+  kubectl get secret sekisho-selfsigned-ca-tls -n {{ .Release.Namespace }} \
+    -o jsonpath='{.data.ca\.crt}' | base64 -d > sekisho-ca.crt
+{{- else if eq .Values.tls.mode "letsencrypt" }}
+
+TLS issuer  : sekisho-letsencrypt  (ACME {{ .Values.tls.letsencrypt.server }})
+Check issuer readiness:
+  kubectl get clusterissuer sekisho-letsencrypt
+{{- else }}
+TLS         : custom secret — {{ .Values.tls.custom.certSecret }}
+{{- end }}
+
 Next steps:
   1. Verify pods are running:
        kubectl get pods -n {{ .Release.Namespace }}
 
-  2. Check the ClusterIssuer (Let's Encrypt):
-       kubectl get clusterissuer -n {{ .Release.Namespace }}
-
-  3. Deploy a sample application:
+  2. Deploy a sample application:
        helm upgrade --install honmaru charts/honmaru \
          --namespace honmaru --create-namespace \
          --set ingress.host=<your-domain>

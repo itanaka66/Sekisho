@@ -1,0 +1,66 @@
+{{- if eq .Values.tls.mode "selfsigned" }}
+---
+# SelfSigned bootstrap issuer — used to sign the CA certificate.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: sekisho-selfsigned-bootstrap
+  labels:
+    {{- include "sekisho.labels" . | nindent 4 }}
+spec:
+  selfSigned: {}
+---
+# Self-signed CA Certificate issued by the bootstrap issuer.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: sekisho-selfsigned-ca
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sekisho.labels" . | nindent 4 }}
+spec:
+  isCA: true
+  commonName: sekisho-selfsigned-ca
+  secretName: sekisho-selfsigned-ca-tls
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: sekisho-selfsigned-bootstrap
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+# CA issuer — used to sign workload certificates.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: sekisho-selfsigned-ca
+  labels:
+    {{- include "sekisho.labels" . | nindent 4 }}
+spec:
+  ca:
+    secretName: sekisho-selfsigned-ca-tls
+{{- end }}
+{{- if eq .Values.tls.mode "letsencrypt" }}
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: sekisho-letsencrypt
+  labels:
+    {{- include "sekisho.labels" . | nindent 4 }}
+spec:
+  acme:
+    {{- if eq .Values.tls.letsencrypt.server "prod" }}
+    server: https://acme-v02.api.letsencrypt.org/directory
+    {{- else }}
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    {{- end }}
+    email: {{ .Values.tls.letsencrypt.email | quote }}
+    privateKeySecretRef:
+      name: sekisho-letsencrypt-account-key
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: {{ .Values.ingress.controller }}
+{{- end }}

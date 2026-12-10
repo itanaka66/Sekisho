@@ -1,0 +1,16 @@
+{{- if .Values.networkPolicy.enabled }}
+---
+# Default-deny ingress for the sekisho-system namespace.
+# Pods must explicitly allow traffic via additional NetworkPolicy rules.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sekisho.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+{{- end }}

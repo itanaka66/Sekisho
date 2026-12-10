@@ -20,8 +20,12 @@ ingress:
 # -- TLS certificate management
 tls:
   # mode selects the certificate source.
-  # Allowed values: letsencrypt | custom
-  mode: letsencrypt
+  # Allowed values: selfsigned | letsencrypt | custom
+  #   selfsigned  — cert-manager SelfSigned issuer; works on any local cluster
+  #                 with no public domain.  Best choice for local k3s dev.
+  #   letsencrypt — ACME v2 via Let's Encrypt; requires a publicly reachable domain.
+  #   custom      — Supply an existing kubernetes.io/tls Secret name.
+  mode: selfsigned
 
   letsencrypt:
     # email is required for Let's Encrypt registration (ACME).
@@ -29,7 +33,7 @@ tls:
     # server selects the ACME directory.
     # Use "staging" to avoid rate limits during testing.
     # Allowed values: prod | staging
-    server: prod
+    server: staging
 
   custom:
     # certSecret is the name of an existing kubernetes.io/tls Secret.

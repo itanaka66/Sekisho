@@ -62,6 +62,8 @@ func (c *Client) Install(releaseName, chartPath string, vals map[string]interfac
 	up.CreateNamespace = true
 	up.Wait = true
 	up.Timeout = 5 * time.Minute
+	// Fetch sub-chart tarballs (ingress-nginx, cert-manager) if not present.
+	up.DependencyUpdate = true
 
 	rel, err := up.Run(releaseName, chart, vals)
 	if err != nil {
@@ -108,15 +110,17 @@ func ValuesFromConfig(ic *config.InstallConfig) map[string]interface{} {
 		},
 	}
 
-	if ic.TLSMode == "letsencrypt" {
+	switch ic.TLSMode {
+	case "letsencrypt":
 		vals["tls"].(map[string]interface{})["letsencrypt"] = map[string]interface{}{
 			"email":  ic.ACMEEmail,
 			"server": ic.ACMEServer,
 		}
-	} else {
+	case "custom":
 		vals["tls"].(map[string]interface{})["custom"] = map[string]interface{}{
 			"certSecret": ic.CertFile, // installer creates the secret; this is a placeholder
 		}
+	// selfsigned: no extra values needed; the chart creates the SelfSigned issuer.
 	}
 
 	return vals

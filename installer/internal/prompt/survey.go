@@ -41,12 +41,11 @@ func Run(detected string) (*config.InstallConfig, error) {
 	cfg.ClusterType = ct
 
 	// ── 2. Ingress controller ────────────────────────────────────────────────
-	// On k3s, Traefik is already the default; list it first.
-	var ingressItems []string
-	if ct == "k3s" {
-		ingressItems = []string{"traefik  (k3s default)", "nginx  (ingress-nginx)"}
-	} else {
-		ingressItems = []string{"nginx  (ingress-nginx, recommended)", "traefik"}
+	// nginx is always listed first.  On this project's k3s setup Traefik is
+	// disabled (--disable=traefik), so nginx is the right default everywhere.
+	ingressItems := []string{
+		"nginx    (ingress-nginx — recommended)",
+		"traefik",
 	}
 	sel = promptui.Select{Label: "Ingress controller", Items: ingressItems}
 	_, ic, err := sel.Run()
@@ -60,8 +59,10 @@ func Run(detected string) (*config.InstallConfig, error) {
 	}
 
 	// ── 3. TLS mode ──────────────────────────────────────────────────────────
+	// selfsigned is listed first: it works on any local cluster with no domain.
 	tlsItems := []string{
-		"letsencrypt  (auto-renew via cert-manager)",
+		"selfsigned   (cert-manager self-signed — local dev, no domain needed)",
+		"letsencrypt  (auto-renew via ACME — requires public domain)",
 		"custom       (provide your own PEM files)",
 	}
 	sel = promptui.Select{Label: "TLS certificate source", Items: tlsItems}
@@ -70,7 +71,11 @@ func Run(detected string) (*config.InstallConfig, error) {
 		return nil, fmt.Errorf("TLS mode: %w", err)
 	}
 
-	if strings.HasPrefix(tlsChoice, "letsencrypt") {
+	switch {
+	case strings.HasPrefix(tlsChoice, "selfsigned"):
+		cfg.TLSMode = "selfsigned"
+
+	case strings.HasPrefix(tlsChoice, "letsencrypt"):
 		cfg.TLSMode = "letsencrypt"
 
 		p := promptui.Prompt{
@@ -83,20 +88,21 @@ func Run(detected string) (*config.InstallConfig, error) {
 		}
 
 		acmeItems := []string{
-			"prod     (live certificates)",
 			"staging  (testing — avoids rate limits)",
+			"prod     (live certificates)",
 		}
 		sel = promptui.Select{Label: "ACME server", Items: acmeItems}
 		_, sv, err := sel.Run()
 		if err != nil {
 			return nil, fmt.Errorf("ACME server: %w", err)
 		}
-		if strings.HasPrefix(sv, "staging") {
-			cfg.ACMEServer = "staging"
-		} else {
+		if strings.HasPrefix(sv, "prod") {
 			cfg.ACMEServer = "prod"
+		} else {
+			cfg.ACMEServer = "staging"
 		}
-	} else {
+
+	default:
 		cfg.TLSMode = "custom"
 
 		p := promptui.Prompt{Label: "Path to certificate PEM file"}
