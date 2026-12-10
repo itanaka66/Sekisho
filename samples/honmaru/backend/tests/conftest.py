@@ -2,7 +2,7 @@
 
 import os
 from collections.abc import AsyncGenerator
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -56,7 +56,6 @@ async def db() -> AsyncGenerator[AsyncSession, None]:
 
 
 def _make_mock_embed() -> AsyncMock:
-    """Return an AsyncMock that satisfies EmbedService's interface."""
     mock = AsyncMock()
     mock.setup = AsyncMock()
     mock.close = AsyncMock()
@@ -67,14 +66,21 @@ def _make_mock_embed() -> AsyncMock:
 
 
 @pytest_asyncio.fixture
-async def client() -> AsyncGenerator[AsyncClient, None]:
+async def embed_mock() -> AsyncGenerator[AsyncMock, None]:
+    """Set app.state.embed directly; ASGITransport does not run lifespan."""
+    mock = _make_mock_embed()
+    app.state.embed = mock
+    yield mock
+    del app.state.embed
+
+
+@pytest_asyncio.fixture
+async def client(embed_mock: AsyncMock) -> AsyncGenerator[AsyncClient, None]:
     async def _override_db() -> AsyncGenerator[AsyncSession, None]:
         async with _SessionLocal() as session:
             yield session
 
-    # Patch EmbedService so the lifespan never connects to Qdrant in tests.
-    with patch("honmaru.main.EmbedService", return_value=_make_mock_embed()):
-        app.dependency_overrides[get_db] = _override_db
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
-            yield ac
-        app.dependency_overrides.clear()
+    app.dependency_overrides[get_db] = _override_db
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+        yield ac
+    app.dependency_overrides.clear()
