@@ -60,6 +60,10 @@ See [docs/DESIGN.md](docs/DESIGN.md) for architecture details and [docs/MILESTON
 |------|--------------|
 | 『AI自律型サイバー防御システム 構築マニュアル』 | Wazuh Agent フィルター・相関ルール (rule 100100〜100106)・Alerts Collector・Action Gateway 設計 |
 
+## 書籍サンプルコード
+
+各章のスタート地点は Git タグ `ch1`〜`ch4` から始められます。
+
 ## License
 
 Apache-2.0 — see [LICENSE](LICENSE).
