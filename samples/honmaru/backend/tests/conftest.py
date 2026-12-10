@@ -64,8 +64,6 @@ async def client() -> AsyncGenerator[AsyncClient, None]:
     # Patch EmbedService so the lifespan never connects to Qdrant in tests.
     with patch("honmaru.main.EmbedService", return_value=_make_mock_embed()):
         app.dependency_overrides[get_db] = _override_db
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as ac:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             yield ac
         app.dependency_overrides.clear()

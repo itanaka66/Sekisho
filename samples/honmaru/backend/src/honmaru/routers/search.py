@@ -13,8 +13,8 @@ from ..schemas import SearchResponse, SearchResultItem
 
 router = APIRouter(prefix="/api/search", tags=["search"])
 
-_RATE_LIMIT = 20       # requests per minute per IP
-_RATE_WINDOW = 60.0    # seconds
+_RATE_LIMIT = 20  # requests per minute per IP
+_RATE_WINDOW = 60.0  # seconds
 
 
 @router.get("", response_model=SearchResponse)

@@ -22,9 +22,7 @@ async def sample_author(db: AsyncSession) -> AsyncGenerator[Author, None]:
 
 
 @pytest_asyncio.fixture
-async def sample_post(
-    db: AsyncSession, sample_author: Author
-) -> AsyncGenerator[Post, None]:
+async def sample_post(db: AsyncSession, sample_author: Author) -> AsyncGenerator[Post, None]:
     post = Post(
         id=uuid.uuid4(),
         slug="hello-world",
@@ -58,9 +56,7 @@ async def test_list_posts_empty(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_list_posts_returns_published(
-    client: AsyncClient, sample_post: Post
-) -> None:
+async def test_list_posts_returns_published(client: AsyncClient, sample_post: Post) -> None:
     response = await client.get("/api/posts")
     assert response.status_code == 200
     slugs = [item["slug"] for item in response.json()["items"]]

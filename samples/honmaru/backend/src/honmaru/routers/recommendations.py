@@ -20,9 +20,7 @@ async def recommendations(
     db: Annotated[AsyncSession, Depends(get_db)],
     limit: Annotated[int, Query(ge=1, le=20)] = 5,
 ) -> RecommendationsResponse:
-    result = await db.execute(
-        select(Post).where(Post.slug == slug, Post.status == "publish")
-    )
+    result = await db.execute(select(Post).where(Post.slug == slug, Post.status == "publish"))
     post = result.scalar_one_or_none()
     if post is None:
         raise HTTPException(status_code=404, detail="Post not found")

@@ -13,6 +13,7 @@ from honmaru.models import Author, Post
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 async def _make_post(db: AsyncSession, slug: str) -> Post:
     author = Author(login=f"author_{slug}", display_name="Test Author")
     db.add(author)
@@ -33,6 +34,7 @@ async def _make_post(db: AsyncSession, slug: str) -> Post:
 # ---------------------------------------------------------------------------
 # /api/search
 # ---------------------------------------------------------------------------
+
 
 @pytest.mark.asyncio
 async def test_search_returns_empty(client: AsyncClient) -> None:
@@ -75,6 +77,7 @@ async def test_search_empty_query_rejected(client: AsyncClient) -> None:
 # /api/recommendations/{slug}
 # ---------------------------------------------------------------------------
 
+
 @pytest.mark.asyncio
 async def test_recommendations_not_found(client: AsyncClient) -> None:
     resp = await client.get("/api/recommendations/no-such-slug")
@@ -100,9 +103,7 @@ async def test_recommendations_ok(client: AsyncClient, db: AsyncSession) -> None
 
 
 @pytest.mark.asyncio
-async def test_recommendations_draft_not_accessible(
-    client: AsyncClient, db: AsyncSession
-) -> None:
+async def test_recommendations_draft_not_accessible(client: AsyncClient, db: AsyncSession) -> None:
     author = Author(login="draft_author", display_name="Draft Author")
     db.add(author)
     await db.flush()
@@ -124,6 +125,7 @@ async def test_recommendations_draft_not_accessible(
 # ---------------------------------------------------------------------------
 # embed.chunk_text unit tests
 # ---------------------------------------------------------------------------
+
 
 def test_chunk_text_short() -> None:
     from honmaru.embed import chunk_text

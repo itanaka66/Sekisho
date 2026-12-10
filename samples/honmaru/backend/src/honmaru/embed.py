@@ -31,6 +31,7 @@ _SPACE_RE = re.compile(r"\s+")
 # HTML → plain-text chunking
 # ---------------------------------------------------------------------------
 
+
 def _strip_html(html: str) -> str:
     text = _TAG_RE.sub(" ", html)
     return _SPACE_RE.sub(" ", text).strip()
@@ -69,6 +70,7 @@ def chunk_text(text: str, max_chars: int = _CHUNK_CHARS) -> list[str]:
 # Embedding providers
 # ---------------------------------------------------------------------------
 
+
 async def _embed_openai(text: str, settings: Settings) -> list[float]:
     client = AsyncOpenAI(api_key=settings.openai_api_key)
     resp = await client.embeddings.create(
@@ -98,6 +100,7 @@ async def _embed(text: str, settings: Settings) -> list[float]:
 # ---------------------------------------------------------------------------
 # EmbedService
 # ---------------------------------------------------------------------------
+
 
 class EmbedService:
     """Thin wrapper around Qdrant + embedding provider."""
@@ -167,9 +170,7 @@ class EmbedService:
             async with self._sem:
                 vector = await _embed(chunk, self._settings)
             # Deterministic point ID: SHA-256(post_id + chunk_index) → UUID
-            raw = hashlib.sha256(
-                f"{post.id}:{idx}".encode()
-            ).digest()[:16]
+            raw = hashlib.sha256(f"{post.id}:{idx}".encode()).digest()[:16]
             point_id = str(uuid.UUID(bytes=raw))
             points.append(
                 PointStruct(
@@ -226,8 +227,8 @@ class EmbedService:
         anchor_id = str(uuid.UUID(bytes=raw))
         result = await self._qdrant.query_points(
             collection_name=COLLECTION,
-            query=anchor_id,       # query by existing point ID
-            limit=limit + 1,       # exclude the post itself
+            query=anchor_id,  # query by existing point ID
+            limit=limit + 1,  # exclude the post itself
             with_payload=True,
         )
 
