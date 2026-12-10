@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.pool import NullPool
 
 from honmaru.db import get_db
 from honmaru.main import app
@@ -21,7 +22,9 @@ TEST_DB_URL = os.getenv(
     "postgresql+asyncpg://honmaru:honmaru@localhost:5432/honmaru_test",
 )
 
-_engine = create_async_engine(TEST_DB_URL)
+# NullPool: each connect() creates a fresh connection in the current event loop,
+# avoiding "Future attached to a different loop" errors with asyncpg.
+_engine = create_async_engine(TEST_DB_URL, poolclass=NullPool)
 _SessionLocal: async_sessionmaker[AsyncSession] = async_sessionmaker(
     _engine, expire_on_commit=False
 )
@@ -37,11 +40,19 @@ async def create_tables() -> AsyncGenerator[None, None]:
     await _engine.dispose()
 
 
+@pytest_asyncio.fixture(autouse=True)
+async def truncate_tables() -> AsyncGenerator[None, None]:
+    """Delete all rows after each test so committed data never leaks."""
+    yield
+    async with _engine.begin() as conn:
+        for table in reversed(Base.metadata.sorted_tables):
+            await conn.execute(table.delete())
+
+
 @pytest_asyncio.fixture
 async def db() -> AsyncGenerator[AsyncSession, None]:
     async with _SessionLocal() as session:
         yield session
-        await session.rollback()
 
 
 def _make_mock_embed() -> AsyncMock:
