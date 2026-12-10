@@ -2,20 +2,19 @@
 
 ## Supported Versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
-
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+Sekisho is under active development and has no stable release yet.
+Only the latest commit on `main` receives security fixes.
 
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
+Please do not open a public issue for security problems.
+Report privately via GitHub: **Security → Report a vulnerability**.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+- We aim to acknowledge reports within 7 days.
+- If the report is confirmed, we will fix it on `main`, credit you
+  (unless you prefer otherwise), and publish a security advisory.
+
+Sekisho is a learning and verification environment that runs on a
+single machine. Issues that only apply when it is exposed to the
+internet against the documented guidance are still welcome, but may
+be treated as hardening rather than vulnerabilities.
