@@ -131,6 +131,11 @@
 
 - [ ] Ollama デプロイモード: `bundled`（Sekisho が同梱）/ `external`（URL 指定）/ `none`（無効）
 - [ ] インストール時プロンプトでモードを選択
+- [ ] GPU サポート (bundled モード):
+      `docker-compose.gpu.yml` を用意し、NVIDIA GPU がある場合は
+      `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d`
+      で Ollama コンテナに GPU を割り当てる。GPU なしの場合は CPU フォールバック
+      （`docker-compose.yml` のみ）で動作継続する。
 - [ ] 提案スキーマ定義 (`docs/proposal-schema.yaml`): アクション種別・対象・根拠・信頼度
 - [ ] 入力ソース:
       - Prometheus / Grafana からメトリクス・ログサマリー

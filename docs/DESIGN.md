@@ -337,6 +337,50 @@ fail-closed           Wazuh API または PostgreSQL に接続できない場合
 
 Yagura が収集したデータを Metsuke（目付）が読み、構造化提案 (YAML) を生成する。
 
+### Ollama デプロイモード
+
+インストール時に 3 モードから選択する:
+
+| モード | 説明 |
+|--------|------|
+| `bundled` | Sekisho が Ollama コンテナを同梱・管理する。GPU あり/なし自動切り替え。 |
+| `external` | 既存 Ollama サーバーの URL を指定する（`HONMARU_OLLAMA_BASE_URL`）。 |
+| `none` | LLM 機能を無効化する。Metsuke は起動するが提案生成は行わない。 |
+
+#### GPU サポート（bundled モード）
+
+NVIDIA GPU がある場合は Compose オーバーライドで有効化する:
+
+```bash
+# GPU あり
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+
+# GPU なし（CPU フォールバック）
+docker compose up -d
+```
+
+`docker-compose.gpu.yml` は `ollama` サービスだけを上書きし、
+`deploy.resources.reservations.devices` で NVIDIA GPU を予約する。
+`nvidia-container-toolkit` が導入されていない場合はエラーになるため、
+インストーラーは起動前に `nvidia-smi` の存在を確認し、GPU モードを選択可能にする。
+
+```yaml
+# docker-compose.gpu.yml（抜粋）
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+```
+
+**必要条件**: NVIDIA GPU、CUDA ドライバー、nvidia-container-toolkit。
+GPU なしの場合は CPU でも動作するが、推論速度は大幅に低下する
+（Llama 3.1 8B 相当で GPU 約 5 token/s、CPU 約 1 token/s が目安）。
+
 ### 入力ソース
 
 | ソース | 取得方法 | 追加時期 |
