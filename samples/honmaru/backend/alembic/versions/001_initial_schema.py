@@ -5,8 +5,9 @@ Revises:
 Create Date: 2026-12-10
 """
 
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "001"
 down_revision = None
@@ -40,7 +41,9 @@ def upgrade() -> None:
     op.create_table(
         "post_meta",
         sa.Column("id", sa.Integer(), primary_key=True),
-        sa.Column("post_id", sa.Uuid(), sa.ForeignKey("posts.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "post_id", sa.Uuid(), sa.ForeignKey("posts.id", ondelete="CASCADE"), nullable=False
+        ),
         sa.Column("key", sa.String(255), nullable=False),
         sa.Column("value", sa.Text(), nullable=True),
     )
@@ -56,7 +59,9 @@ def upgrade() -> None:
 
     op.create_table(
         "post_terms",
-        sa.Column("post_id", sa.Uuid(), sa.ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True),
+        sa.Column(
+            "post_id", sa.Uuid(), sa.ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True
+        ),
         sa.Column("term_id", sa.Integer(), sa.ForeignKey("terms.id"), primary_key=True),
     )
 
