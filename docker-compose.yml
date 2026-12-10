@@ -18,7 +18,12 @@ services:
       - /var/run
     environment:
       K3S_KUBECONFIG_OUTPUT: /output/kubeconfig.yaml
-      K3S_KUBECONFIG_MODE: "600"   # owner-read-only; never 666
+      # 644 = owner rw, group/others r.
+      # 600 would be ideal but k3s writes the file as root inside the container,
+      # so the bind-mounted file is root-owned on the host — a regular Linux user
+      # could not read it at all. 644 keeps it non-writable by others while
+      # remaining readable. Never use 666 (world-writable).
+      K3S_KUBECONFIG_MODE: "644"
     volumes:
       - k3s-server:/var/lib/rancher/k3s
       - ./dev/kubeconfig:/output
@@ -64,7 +69,9 @@ services:
     volumes:
       - qdrant-data:/qdrant/storage
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:6333/health || exit 1"]
+      # Use wget (included in Qdrant's Debian-based image); curl is not present.
+      # /healthz is the correct Qdrant v1.x health endpoint (not /health).
+      test: ["CMD-SHELL", "wget -qO /dev/null http://localhost:6333/healthz || exit 1"]
       interval: 5s
       timeout: 3s
       retries: 10
