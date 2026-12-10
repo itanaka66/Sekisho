@@ -19,6 +19,8 @@ import (
 	"helm.sh/helm/v3/pkg/action"
 	"helm.sh/helm/v3/pkg/chart/loader"
 	"helm.sh/helm/v3/pkg/cli"
+	"helm.sh/helm/v3/pkg/downloader"
+	"helm.sh/helm/v3/pkg/getter"
 	"helm.sh/helm/v3/pkg/release"
 
 	corev1 "k8s.io/api/core/v1"
@@ -61,6 +63,14 @@ func (c *Client) Install(releaseName, chartPath string, vals map[string]interfac
 		return nil, fmt.Errorf("ensure namespace %q: %w", c.namespace, err)
 	}
 
+	// Fetch sub-chart tarballs before loading so loader.Load sees them.
+	// DependencyUpdate on action.Upgrade is set after the chart is already
+	// in memory and cannot add missing sub-charts; we must run the update
+	// against the on-disk path first.
+	if err := c.updateDependencies(chartPath); err != nil {
+		return nil, fmt.Errorf("update chart dependencies %q: %w", chartPath, err)
+	}
+
 	chart, err := loader.Load(chartPath)
 	if err != nil {
 		return nil, fmt.Errorf("load chart %q: %w", chartPath, err)
@@ -71,8 +81,6 @@ func (c *Client) Install(releaseName, chartPath string, vals map[string]interfac
 	up.Namespace = c.namespace
 	up.Wait = true
 	up.Timeout = 5 * time.Minute
-	// Fetch sub-chart tarballs (ingress-nginx, cert-manager) if not present.
-	up.DependencyUpdate = true
 
 	rel, err := up.Run(releaseName, chart, vals)
 	if err != nil {
@@ -93,6 +101,26 @@ func (c *Client) Uninstall(releaseName string) error {
 	un.Timeout = 3 * time.Minute
 	_, err := un.Run(releaseName)
 	return err
+}
+
+// updateDependencies is the equivalent of `helm dependency update chartPath`.
+// It downloads missing sub-chart tarballs into chartPath/charts/ so that
+// loader.Load can embed them when it reads the chart from disk.
+func (c *Client) updateDependencies(chartPath string) error {
+	settings := cli.New()
+	if c.kubeconfig != "" {
+		settings.KubeConfig = c.kubeconfig
+	}
+	man := &downloader.Manager{
+		Out:              c.out,
+		ChartPath:        chartPath,
+		Keyring:          "",
+		SkipUpdate:       false,
+		Getters:          getter.All(settings),
+		RepositoryConfig: settings.RepositoryConfig,
+		RepositoryCache:  settings.RepositoryCache,
+	}
+	return man.Update()
 }
 
 // ensureNamespace creates c.namespace if it does not already exist.

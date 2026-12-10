@@ -1,7 +1,14 @@
 {{- if .Values.networkPolicy.enabled }}
+# NOTE: cert-manager and ingress-nginx subcharts deploy into sekisho-system
+# (the parent release namespace) because Helm uses the parent's namespace by
+# default.  To verify after install: kubectl get pods -n sekisho-system
+#
+# Future work: install cert-manager and ingress-nginx as separate Helm
+# releases in their own namespaces (cert-manager / ingress-nginx).  Once that
+# is done, the allow rules below can be tightened further.
 ---
-# Default-deny ingress for the sekisho-system namespace.
-# Pods must explicitly allow traffic via additional NetworkPolicy rules.
+# (1) Default-deny: block all ingress to every pod in this namespace unless
+# explicitly permitted by one of the rules below.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -13,4 +20,90 @@ spec:
   podSelector: {}
   policyTypes:
     - Ingress
+---
+# (2) Allow the control plane to reach admission webhooks.
+#
+# In k3s the kube-apiserver runs directly on the host (not as a Pod), so a
+# namespaceSelector cannot match it — NetworkPolicy namespaceSelector only
+# matches traffic from Pods.  We therefore match by port only (no "from"
+# clause), which permits traffic from any source including the host-network
+# apiserver.
+#
+# Ports:
+#   10250 — cert-manager-webhook
+#    8443 — ingress-nginx admission webhook
+#
+# To tighten for production: set networkPolicy.controlPlaneCIDR to your
+# control-plane IP range; this policy will then restrict sources to that CIDR.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-webhook-ports
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sekisho.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+{{- if .Values.networkPolicy.controlPlaneCIDR }}
+    # Restrict to control-plane CIDR when explicitly configured.
+    - from:
+        - ipBlock:
+            cidr: {{ .Values.networkPolicy.controlPlaneCIDR | quote }}
+      ports:
+        - protocol: TCP
+          port: 10250
+        - protocol: TCP
+          port: 8443
+{{- else }}
+    # No CIDR set: allow webhook ports from any source (required for k3s where
+    # the apiserver is a host process, not a Pod).
+    - ports:
+        - protocol: TCP
+          port: 10250
+        - protocol: TCP
+          port: 8443
+{{- end }}
+---
+# (3) Allow intra-namespace traffic so cert-manager components can talk to
+# each other (controller → webhook, leader-election, etc.) and so ingress-nginx
+# can reach other pods in this namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-intra-namespace
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sekisho.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+---
+# (4) Allow external HTTP/HTTPS traffic to reach the ingress-nginx controller
+# pod so it can proxy requests into the cluster.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-nginx-http
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sekisho.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ingress-nginx
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 80
+        - protocol: TCP
+          port: 443
 {{- end }}
