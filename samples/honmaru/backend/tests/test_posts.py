@@ -1,7 +1,6 @@
 """Integration tests for the posts API."""
 
 import uuid
-from collections.abc import AsyncGenerator
 
 import pytest
 import pytest_asyncio
@@ -12,19 +11,15 @@ from honmaru.models import Author, Post
 
 
 @pytest_asyncio.fixture
-async def sample_author(db: AsyncSession) -> AsyncGenerator[Author, None]:
+async def sample_author(db: AsyncSession) -> Author:
     author = Author(login="testuser", display_name="Test User", email="test@example.com")
     db.add(author)
     await db.flush()
-    yield author
-    await db.delete(author)
-    await db.commit()
+    return author
 
 
 @pytest_asyncio.fixture
-async def sample_post(
-    db: AsyncSession, sample_author: Author
-) -> AsyncGenerator[Post, None]:
+async def sample_post(db: AsyncSession, sample_author: Author) -> Post:
     post = Post(
         id=uuid.uuid4(),
         slug="hello-world",
@@ -34,10 +29,8 @@ async def sample_post(
         status="publish",
     )
     db.add(post)
-    await db.flush()
-    yield post
-    await db.delete(post)
     await db.commit()
+    return post
 
 
 @pytest.mark.asyncio
@@ -58,9 +51,7 @@ async def test_list_posts_empty(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_list_posts_returns_published(
-    client: AsyncClient, sample_post: Post
-) -> None:
+async def test_list_posts_returns_published(client: AsyncClient, sample_post: Post) -> None:
     response = await client.get("/api/posts")
     assert response.status_code == 200
     slugs = [item["slug"] for item in response.json()["items"]]

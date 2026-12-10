@@ -52,3 +52,8 @@ certManager:
 networkPolicy:
   # enabled applies a default-deny NetworkPolicy to sekisho-system.
   enabled: true
+  # controlPlaneCIDR restricts admission-webhook allow rules to the given
+  # CIDR when set, e.g. "192.168.0.1/32".  Leave empty for k3s / local dev
+  # (the apiserver runs on the host, not as a Pod, so a port-only rule is
+  # used instead).
+  controlPlaneCIDR: ""

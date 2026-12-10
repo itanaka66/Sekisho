@@ -25,15 +25,11 @@ class Author(Base):
 class Post(Base):
     __tablename__ = "posts"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     slug: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     title: Mapped[str] = mapped_column(String(1000))
     body_html: Mapped[str] = mapped_column(Text, default="")
-    author_id: Mapped[int | None] = mapped_column(
-        ForeignKey("authors.id"), nullable=True
-    )
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("authors.id"), nullable=True)
     published_at: Mapped[datetime | None] = mapped_column(nullable=True)
     status: Mapped[str] = mapped_column(String(50), default="publish", index=True)
     wp_post_id: Mapped[int | None] = mapped_column(nullable=True, unique=True)
@@ -52,9 +48,7 @@ class PostMeta(Base):
     __tablename__ = "post_meta"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    post_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("posts.id", ondelete="CASCADE")
-    )
+    post_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"))
     key: Mapped[str] = mapped_column(String(255))
     value: Mapped[str | None] = mapped_column(Text, nullable=True)
 
@@ -89,9 +83,7 @@ class Media(Base):
     __tablename__ = "media"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    post_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("posts.id"), nullable=True
-    )
+    post_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("posts.id"), nullable=True)
     url: Mapped[str] = mapped_column(String(2048))
     alt_text: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     mime_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
