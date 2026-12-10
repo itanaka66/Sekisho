@@ -88,7 +88,8 @@ async def _embed_ollama(text: str, settings: Settings) -> list[float]:
             timeout=30.0,
         )
         r.raise_for_status()
-        return r.json()["embedding"]
+        embedding: list[float] = r.json()["embedding"]
+        return embedding
 
 
 async def _embed(text: str, settings: Settings) -> list[float]:
