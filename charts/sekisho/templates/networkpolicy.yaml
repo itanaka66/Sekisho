@@ -1,12 +1,14 @@
 {{- if .Values.networkPolicy.enabled }}
+# NOTE: cert-manager and ingress-nginx subcharts deploy into sekisho-system
+# (the parent release namespace) because Helm uses the parent's namespace by
+# default.  To verify after install: kubectl get pods -n sekisho-system
+#
+# Future work: install cert-manager and ingress-nginx as separate Helm
+# releases in their own namespaces (cert-manager / ingress-nginx).  Once that
+# is done, the allow rules below can be tightened further.
 ---
-# Default-deny ingress for the sekisho-system namespace.
-# Note: cert-manager and ingress-nginx run in their own namespaces (cert-manager /
-# ingress-nginx) via sub-charts, so they are NOT affected by this policy.
-# This namespace currently holds only cluster-scoped resources (ClusterIssuer,
-# Certificate hooks), so no pod ingress is blocked in practice today.
-# When workload pods are added to sekisho-system (Yagura, Metsuke …), add
-# explicit allow NetworkPolicy rules alongside this deny.
+# (1) Default-deny: block all ingress to every pod in this namespace unless
+# explicitly permitted by one of the rules below.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -18,4 +20,65 @@ spec:
   podSelector: {}
   policyTypes:
     - Ingress
+---
+# (2) Allow the kube-apiserver (which runs in kube-system) to reach admission
+# webhooks: cert-manager-webhook (:10250) and ingress-nginx (:8443).
+# Without this rule cert-manager and ingress-nginx will fail their webhooks
+# and refuse to process new resources.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-webhook-from-apiserver
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sekisho.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+---
+# (3) Allow intra-namespace traffic so cert-manager components can talk to
+# each other (controller → webhook, leader-election, etc.) and so ingress-nginx
+# can reach other pods in this namespace.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-intra-namespace
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sekisho.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+---
+# (4) Allow external HTTP/HTTPS traffic to reach the ingress-nginx controller
+# pod so it can proxy requests into the cluster.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-nginx-http
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "sekisho.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ingress-nginx
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 80
+        - protocol: TCP
+          port: 443
 {{- end }}
