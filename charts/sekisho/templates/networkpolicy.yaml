@@ -21,14 +21,24 @@ spec:
   policyTypes:
     - Ingress
 ---
-# (2) Allow the kube-apiserver (which runs in kube-system) to reach admission
-# webhooks: cert-manager-webhook (:10250) and ingress-nginx (:8443).
-# Without this rule cert-manager and ingress-nginx will fail their webhooks
-# and refuse to process new resources.
+# (2) Allow the control plane to reach admission webhooks.
+#
+# In k3s the kube-apiserver runs directly on the host (not as a Pod), so a
+# namespaceSelector cannot match it — NetworkPolicy namespaceSelector only
+# matches traffic from Pods.  We therefore match by port only (no "from"
+# clause), which permits traffic from any source including the host-network
+# apiserver.
+#
+# Ports:
+#   10250 — cert-manager-webhook
+#    8443 — ingress-nginx admission webhook
+#
+# To tighten for production: set networkPolicy.controlPlaneCIDR to your
+# control-plane IP range; this policy will then restrict sources to that CIDR.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-webhook-from-apiserver
+  name: allow-webhook-ports
   namespace: {{ .Release.Namespace }}
   labels:
     {{- include "sekisho.labels" . | nindent 4 }}
@@ -37,10 +47,25 @@ spec:
   policyTypes:
     - Ingress
   ingress:
+{{- if .Values.networkPolicy.controlPlaneCIDR }}
+    # Restrict to control-plane CIDR when explicitly configured.
     - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
+        - ipBlock:
+            cidr: {{ .Values.networkPolicy.controlPlaneCIDR | quote }}
+      ports:
+        - protocol: TCP
+          port: 10250
+        - protocol: TCP
+          port: 8443
+{{- else }}
+    # No CIDR set: allow webhook ports from any source (required for k3s where
+    # the apiserver is a host process, not a Pod).
+    - ports:
+        - protocol: TCP
+          port: 10250
+        - protocol: TCP
+          port: 8443
+{{- end }}
 ---
 # (3) Allow intra-namespace traffic so cert-manager components can talk to
 # each other (controller → webhook, leader-election, etc.) and so ingress-nginx
