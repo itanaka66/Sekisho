@@ -43,3 +43,27 @@ class PostListResponse(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+class SearchResultItem(BaseModel):
+    slug: str
+    title: str
+    score: float
+    chunk_text: str
+
+
+class SearchResponse(BaseModel):
+    items: list[SearchResultItem]
+    total: int
+    query: str
+
+
+class RecommendationItem(BaseModel):
+    slug: str
+    title: str
+    score: float
+
+
+class RecommendationsResponse(BaseModel):
+    items: list[RecommendationItem]
+    source_slug: str

@@ -185,6 +185,7 @@ async def import_posts(
     authors_map: dict[str, Author],
     posts: list[WpPost],
     terms_cache: dict[tuple[str, str], Term],
+    collect: list[Post] | None = None,
 ) -> int:
     imported = 0
     for wp in posts:
@@ -223,12 +224,14 @@ async def import_posts(
         if wp.attachment_url:
             session.add(Media(post_id=post.id, url=wp.attachment_url))
 
+        if collect is not None:
+            collect.append(post)
         imported += 1
 
     return imported
 
 
-async def run(xml_path: str) -> None:
+async def run(xml_path: str, embed: bool = False) -> None:
     db_url = os.environ.get("DATABASE_URL")
     if not db_url:
         print("Error: DATABASE_URL environment variable is not set", file=sys.stderr)
@@ -242,6 +245,8 @@ async def run(xml_path: str) -> None:
     wp_authors, wp_posts = parse_export(xml_path)
     log.info("Found %d authors, %d posts/pages/attachments", len(wp_authors), len(wp_posts))
 
+    new_posts: list[Post] = []
+
     async with session_factory() as session:
         async with session.begin():
             authors_map: dict[str, Author] = {}
@@ -249,18 +254,45 @@ async def run(xml_path: str) -> None:
                 authors_map[wa.login] = await _upsert_author(session, wa)
 
             terms_cache: dict[tuple[str, str], Term] = {}
-            imported = await import_posts(session, authors_map, wp_posts, terms_cache)
+            imported = await import_posts(
+                session, authors_map, wp_posts, terms_cache, collect=new_posts
+            )
 
     await engine.dispose()
     log.info("Done — imported %d new posts", imported)
 
+    if embed and new_posts:
+        await _embed_posts(new_posts)
+
+
+async def _embed_posts(posts: list[Post]) -> None:
+    # Import here to avoid circular dependency and optional heavy dep at module level.
+    from honmaru.embed import EmbedService  # noqa: PLC0415
+    from honmaru.settings import settings  # noqa: PLC0415
+
+    service = EmbedService(settings)
+    await service.setup()
+    log.info("Indexing %d posts into Qdrant...", len(posts))
+    for post in posts:
+        log.info("  Indexing %s", post.slug)
+        await service.index_post(post)
+    await service.close()
+    log.info("Indexing complete")
+
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    if len(sys.argv) != 2:
-        print(f"Usage: {sys.argv[0]} <wp-export.xml>", file=sys.stderr)
-        sys.exit(1)
-    asyncio.run(run(sys.argv[1]))
+    import argparse  # noqa: PLC0415
+
+    parser = argparse.ArgumentParser(description="Import WordPress XML into Honmaru")
+    parser.add_argument("xml_path", help="Path to the WordPress export XML file")
+    parser.add_argument(
+        "--embed",
+        action="store_true",
+        help="Index imported posts into Qdrant after import (requires HONMARU_* settings)",
+    )
+    args = parser.parse_args()
+    asyncio.run(run(args.xml_path, embed=args.embed))
 
 
 if __name__ == "__main__":

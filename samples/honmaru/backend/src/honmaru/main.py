@@ -14,21 +14,35 @@ from collections.abc import AsyncGenerator
 from fastapi import FastAPI
 
 from .db import engine
+from .embed import EmbedService
 from .routers.posts import router as posts_router
+from .routers.recommendations import router as recommendations_router
+from .routers.search import router as search_router
+from .settings import settings
 
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
-    # Verify database connectivity on startup.
+    # Verify database connectivity.
     async with engine.connect():
         pass
+
+    # Initialise embedding service and ensure Qdrant collection exists.
+    embed = EmbedService(settings)
+    await embed.setup()
+    application.state.embed = embed
+
     yield
+
+    await embed.close()
     await engine.dispose()
 
 
 app = FastAPI(title="Honmaru API", version="0.1.0", lifespan=lifespan)
 
 app.include_router(posts_router)
+app.include_router(search_router)
+app.include_router(recommendations_router)
 
 
 @app.get("/health")
