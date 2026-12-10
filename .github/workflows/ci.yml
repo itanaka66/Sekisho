@@ -65,6 +65,20 @@ jobs:
   honmaru-backend:
     name: Honmaru backend (Python)
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: honmaru
+          POSTGRES_PASSWORD: honmaru
+          POSTGRES_DB: honmaru_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -83,6 +97,8 @@ jobs:
         run: mypy src/
       - name: Test
         working-directory: samples/honmaru/backend
+        env:
+          TEST_DATABASE_URL: postgresql+asyncpg://honmaru:honmaru@localhost:5432/honmaru_test
         run: pytest
 
   honmaru-frontend:

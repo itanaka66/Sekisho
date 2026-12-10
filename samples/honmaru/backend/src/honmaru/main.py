@@ -6,20 +6,31 @@
 #
 #     http://www.apache.org/licenses/LICENSE-2.0
 
-"""Honmaru API — entry point (stub; implemented in M2)."""
+"""Honmaru API — application entry point."""
+
+from contextlib import asynccontextmanager
+from collections.abc import AsyncGenerator
 
 from fastapi import FastAPI
 
-app = FastAPI(title="Honmaru API", version="0.1.0")
+from .db import engine
+from .routers.posts import router as posts_router
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
+    # Verify database connectivity on startup.
+    async with engine.connect():
+        pass
+    yield
+    await engine.dispose()
+
+
+app = FastAPI(title="Honmaru API", version="0.1.0", lifespan=lifespan)
+
+app.include_router(posts_router)
 
 
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
-
-
-# TODO(M2): POST /import    — trigger WordPress XML import
-# TODO(M2): GET  /api/posts — list posts
-# TODO(M2): GET  /api/posts/{slug} — single post
-# TODO(M3): GET  /api/search?q= — semantic search via pgvector
-# TODO(M3): GET  /api/recommendations/{slug} — nearest-neighbour related posts
