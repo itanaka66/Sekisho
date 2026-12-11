@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { fetchPost, fetchRecommendations, formatDate } from "@/lib/api";
+import { fetchPost, fetchRecommendations, formatDate, NotFoundError } from "@/lib/api";
+import { sanitizePostHtml } from "@/lib/sanitize";
 
 export const revalidate = 60;
 
@@ -12,16 +13,19 @@ export default async function PostPage({
   let post;
   try {
     post = await fetchPost(params.slug);
-  } catch {
-    notFound();
+  } catch (err) {
+    if (err instanceof NotFoundError) notFound();
+    throw err; // non-404 errors bubble up to error.tsx
   }
 
   let recommendations = null;
   try {
     recommendations = await fetchRecommendations(params.slug);
-  } catch {
-    // recommendations are optional; silently skip on error
+  } catch (err) {
+    console.error(`[PostPage] recommendations fetch failed for "${params.slug}":`, err);
   }
+
+  const cleanHtml = sanitizePostHtml(post.body_html);
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
@@ -35,7 +39,7 @@ export default async function PostPage({
         </header>
         <div
           className="prose max-w-none"
-          dangerouslySetInnerHTML={{ __html: post.body_html }}
+          dangerouslySetInnerHTML={{ __html: cleanHtml }}
         />
       </article>
 
