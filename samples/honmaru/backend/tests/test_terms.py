@@ -14,8 +14,29 @@ from honmaru.models import Author, Post, PostTerm, Term
 async def category_term(db: AsyncSession) -> Term:
     term = Term(slug="python", name="Python", taxonomy="category")
     db.add(term)
-    await db.flush()
+    await db.commit()
     return term
+
+
+@pytest_asyncio.fixture
+async def draft_post(db: AsyncSession, category_term: Term) -> Post:
+    author = Author(login="draftauthor2", display_name="Draft")
+    db.add(author)
+    await db.flush()
+
+    draft = Post(
+        id=uuid.uuid4(),
+        slug="draft-python",
+        title="Draft",
+        body_html="",
+        author_id=author.id,
+        status="draft",
+    )
+    db.add(draft)
+    await db.flush()
+    db.add(PostTerm(post_id=draft.id, term_id=category_term.id))
+    await db.commit()
+    return draft
 
 
 @pytest_asyncio.fixture
@@ -81,26 +102,7 @@ async def test_posts_filtered_excludes_other_terms(client: AsyncClient, tagged_p
 
 
 @pytest.mark.asyncio
-async def test_posts_filtered_excludes_draft(
-    client: AsyncClient, db: AsyncSession, category_term: Term
-) -> None:
-    author = Author(login="draftauthor2", display_name="Draft")
-    db.add(author)
-    await db.flush()
-
-    draft = Post(
-        id=uuid.uuid4(),
-        slug="draft-python",
-        title="Draft",
-        body_html="",
-        author_id=author.id,
-        status="draft",
-    )
-    db.add(draft)
-    await db.flush()
-    db.add(PostTerm(post_id=draft.id, term_id=category_term.id))
-    await db.commit()
-
+async def test_posts_filtered_excludes_draft(client: AsyncClient, draft_post: Post) -> None:
     resp = await client.get("/api/posts", params={"taxonomy": "category", "term": "python"})
     slugs = [p["slug"] for p in resp.json()["items"]]
     assert "draft-python" not in slugs
