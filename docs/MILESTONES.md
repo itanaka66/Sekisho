@@ -96,6 +96,9 @@
   Next.js 内の in-process rate limiter（単一インスタンスのみ有効）を削除する。
 - [ ] **CSP nonce 対応**: `'unsafe-inline'` を Next.js の nonce 方式 CSP
   (`Content-Security-Policy-Report-Only` → 本番適用) に移行する。
+- [ ] **Next.js 15 移行**: `async params / headers` API 変更への対応（`page.tsx` の
+  props を `Promise<{…}>` に更新、`next/headers` を `await` に変換）。
+  fix/deps-security で 14.2.35 に留め、15.x への更新は本タスクで実施する。
 - [ ] git tag `m5`
 
 ---
