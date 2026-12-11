@@ -58,6 +58,11 @@ class SearchResponse(BaseModel):
     query: str
 
 
+class TermListResponse(BaseModel):
+    items: list[TermOut]
+    taxonomy: str
+
+
 class RecommendationItem(BaseModel):
     slug: str
     title: str
