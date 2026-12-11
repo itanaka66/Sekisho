@@ -1,3 +1,10 @@
+export class NotFoundError extends Error {
+  constructor(resource: string) {
+    super(`Not found: ${resource}`);
+    this.name = "NotFoundError";
+  }
+}
+
 const API_BASE =
   process.env.API_URL ??
   process.env.NEXT_PUBLIC_API_URL ??
@@ -69,6 +76,7 @@ export async function fetchPost(slug: string): Promise<PostDetail> {
   const res = await fetch(`${API_BASE}/api/posts/${encodeURIComponent(slug)}`, {
     next: { revalidate: 60 },
   });
+  if (res.status === 404) throw new NotFoundError(`post "${slug}"`);
   if (!res.ok) throw new Error(`Failed to fetch post: ${res.status}`);
   return res.json() as Promise<PostDetail>;
 }
