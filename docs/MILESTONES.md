@@ -71,11 +71,15 @@
 - [x] トップページ (`/`) — 投稿一覧・ページネーション
 - [x] 投稿ページ (`/[slug]`) — ISR (60 秒 revalidation)
 - [x] 検索ページ (`/search`) — `/api/search` を呼び出し
-- [x] カテゴリ・タグアーカイブページ
+- [x] カテゴリ・タグアーカイブページ（`GET /api/terms?taxonomy=` + posts taxonomy filter）
 - [x] メディア処理（画像配信）— Next.js Image 最適化設定
 - [x] Tailwind CSS レスポンシブレイアウト
 - [x] Vitest コンポーネントテスト
-- [ ] git tag `m4`
+- [x] HTML サニタイズ（sanitize-html で script/on*/javascript: 除去）
+- [x] セキュリティヘッダー（CSP / X-Content-Type-Options / Referrer-Policy / frame-ancestors）
+- [x] Frontend Dockerfile（standalone + 非 root）
+- [x] 検索レート制限（Next.js 内プロセス; 20 req/min/IP）
+- [x] git tag `m4`
 
 ---
 
@@ -94,7 +98,6 @@
 - [ ] **検索レート制限を ingress-nginx へ移行**: Honmaru Ingress に
   `nginx.ingress.kubernetes.io/limit-rpm` アノテーションを追加し、
   Next.js 内の in-process rate limiter（単一インスタンスのみ有効）を削除する。
-  （待機: PR#11 fix/m4-prereqs マージ後）
 - [ ] **CSP nonce 対応**: `'unsafe-inline'` を Next.js の nonce 方式 CSP
   (`Content-Security-Policy-Report-Only` → 本番適用) に移行する。
 - [ ] git tag `m5`
