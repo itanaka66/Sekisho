@@ -18,6 +18,7 @@ from .embed import EmbedService
 from .routers.posts import router as posts_router
 from .routers.recommendations import router as recommendations_router
 from .routers.search import router as search_router
+from .routers.terms import router as terms_router
 from .settings import settings
 
 
@@ -43,6 +44,7 @@ app = FastAPI(title="Honmaru API", version="0.1.0", lifespan=lifespan)
 app.include_router(posts_router)
 app.include_router(search_router)
 app.include_router(recommendations_router)
+app.include_router(terms_router)
 
 
 @app.get("/health")

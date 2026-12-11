@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { totalPages, formatDate } from "./api";
+import { totalPages, formatDate, NotFoundError } from "./api";
 
 describe("totalPages", () => {
   it("returns 0 when total is 0", () => {
@@ -18,6 +18,16 @@ describe("totalPages", () => {
   it("handles large totals", () => {
     expect(totalPages(100, 10)).toBe(10);
     expect(totalPages(101, 10)).toBe(11);
+  });
+});
+
+describe("NotFoundError", () => {
+  it("is an instance of Error", () => {
+    const e = new NotFoundError("post");
+    expect(e).toBeInstanceOf(Error);
+    expect(e).toBeInstanceOf(NotFoundError);
+    expect(e.name).toBe("NotFoundError");
+    expect(e.message).toContain("post");
   });
 });
 

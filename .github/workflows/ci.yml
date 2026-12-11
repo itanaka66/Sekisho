@@ -115,7 +115,7 @@ jobs:
           cache-dependency-path: samples/honmaru/frontend/package-lock.json
       - name: Install
         working-directory: samples/honmaru/frontend
-        run: npm install
+        run: npm ci
       - name: Type check
         working-directory: samples/honmaru/frontend
         run: npm run typecheck
@@ -133,6 +133,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build Docker image
         run: docker build -t honmaru-backend:ci samples/honmaru/backend
+
+  honmaru-frontend-image:
+    name: Honmaru frontend image (build check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker build -t honmaru-frontend:ci samples/honmaru/frontend
 
   helm:
     name: Helm lint

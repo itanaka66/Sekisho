@@ -93,6 +93,21 @@ export async function searchPosts(
   return res.json() as Promise<SearchResponse>;
 }
 
+export async function fetchPostsByTerm(
+  taxonomy: string,
+  term: string,
+  page = 1,
+  pageSize = 10,
+): Promise<PostListResponse> {
+  const res = await fetch(
+    `${API_BASE}/api/posts?taxonomy=${encodeURIComponent(taxonomy)}&term=${encodeURIComponent(term)}&page=${page}&page_size=${pageSize}`,
+    { next: { revalidate: 60 } },
+  );
+  if (!res.ok)
+    throw new Error(`Failed to fetch posts by term: ${res.status}`);
+  return res.json() as Promise<PostListResponse>;
+}
+
 export async function fetchRecommendations(
   slug: string,
 ): Promise<RecommendationsResponse> {
