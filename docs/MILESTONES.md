@@ -83,10 +83,20 @@
 
 **Goal**: 2 台の LB ノードと仮想 IP による高可用 Ingress。単一障害点を排除する。
 
-- [ ] MetalLB または keepalived で仮想 IP (VIP) を設定
-- [ ] Ingress ノード 2 台構成 + VIP フェイルオーバー確認
-- [ ] `sekisho install` で LB 台数・VIP アドレスをプロンプト
-- [ ] ヘルスチェック: LB ノード 1 台停止時に VIP が切り替わることを自動テスト
+- [x] MetalLB または keepalived で仮想 IP (VIP) を設定
+      （`charts/sekisho/templates/metallb.yaml` — IPAddressPool + L2Advertisement post-install hook）
+- [x] Ingress ノード 2 台構成 + VIP フェイルオーバー確認
+      （L2Advertisement の `nodeSelectors: sekisho.io/lb-node=true`; `values.yaml` の `nodeCount`）
+- [x] `sekisho install` で LB 台数・VIP アドレスをプロンプト
+      （`installer/internal/prompt/survey.go` ステップ 5; `installer/internal/config/config.go`）
+- [x] ヘルスチェック: LB ノード 1 台停止時に VIP が切り替わることを自動テスト
+      （`installer/internal/cluster/ha_test.go` — `//go:build integration`; `TEST_VIP` を指定して実行）
+- [ ] **検索レート制限を ingress-nginx へ移行**: Honmaru Ingress に
+  `nginx.ingress.kubernetes.io/limit-rpm` アノテーションを追加し、
+  Next.js 内の in-process rate limiter（単一インスタンスのみ有効）を削除する。
+  （待機: PR#11 fix/m4-prereqs マージ後）
+- [ ] **CSP nonce 対応**: `'unsafe-inline'` を Next.js の nonce 方式 CSP
+  (`Content-Security-Policy-Report-Only` → 本番適用) に移行する。
 - [ ] git tag `m5`
 
 ---
