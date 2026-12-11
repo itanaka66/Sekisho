@@ -115,7 +115,7 @@ jobs:
           cache-dependency-path: samples/honmaru/frontend/package-lock.json
       - name: Install
         working-directory: samples/honmaru/frontend
-        run: npm install
+        run: npm ci
       - name: Type check
         working-directory: samples/honmaru/frontend
         run: npm run typecheck
