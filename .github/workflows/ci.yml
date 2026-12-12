@@ -31,6 +31,8 @@ jobs:
           working-directory: installer
           version: latest
           args: --go=1.22 --timeout=5m
+        env:
+          GOMEMLIMIT: 3GiB
 
   installer-cross:
     name: Go installer cross-compile
