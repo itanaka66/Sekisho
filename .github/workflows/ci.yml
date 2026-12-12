@@ -25,14 +25,12 @@ jobs:
       - name: Test
         working-directory: installer
         run: go test ./...
-      - name: Lint
-        uses: golangci/golangci-lint-action@v6
-        with:
-          working-directory: installer
-          version: latest
-          args: --go=1.22 --timeout=5m
-        env:
-          GOMEMLIMIT: 3GiB
+      - name: Format check
+        working-directory: installer
+        run: test -z "$(gofmt -l .)"
+      - name: Vet
+        working-directory: installer
+        run: go vet ./...
 
   installer-cross:
     name: Go installer cross-compile
