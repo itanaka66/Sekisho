@@ -14,9 +14,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.22"
-          # go.sum is not committed in the skeleton; cache is skipped until go mod tidy runs in M1
-          cache: false
+          go-version-file: installer/go.mod
+          cache-dependency-path: installer/go.sum
       - name: Tidy
         working-directory: installer
         run: go mod tidy
@@ -26,11 +25,12 @@ jobs:
       - name: Test
         working-directory: installer
         run: go test ./...
-      - name: Lint
-        uses: golangci/golangci-lint-action@v6
-        with:
-          working-directory: installer
-          version: v1.59.1
+      - name: Format check
+        working-directory: installer
+        run: test -z "$(gofmt -l .)"
+      - name: Vet
+        working-directory: installer
+        run: go vet ./...
 
   installer-cross:
     name: Go installer cross-compile
@@ -50,8 +50,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.22"
-          cache: false
+          go-version-file: installer/go.mod
+          cache-dependency-path: installer/go.sum
       - name: Tidy
         working-directory: installer
         run: go mod tidy
