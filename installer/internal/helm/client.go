@@ -170,6 +170,15 @@ func ValuesFromConfig(ic *config.InstallConfig) map[string]interface{} {
 		"networkPolicy": map[string]interface{}{
 			"enabled": true,
 		},
+		"loadBalancer": map[string]interface{}{
+			"mode": ic.LBMode,
+			"metallb": map[string]interface{}{
+				"enabled":     ic.LBMode == "metallb",
+				"addressPool": vipCIDR(ic.VIPAddress),
+			},
+			"vip":       ic.VIPAddress,
+			"nodeCount": ic.LBNodeCount,
+		},
 	}
 
 	switch ic.TLSMode {
@@ -182,8 +191,17 @@ func ValuesFromConfig(ic *config.InstallConfig) map[string]interface{} {
 		vals["tls"].(map[string]interface{})["custom"] = map[string]interface{}{
 			"certSecret": ic.CertFile,
 		}
-	// selfsigned: no extra values needed; the chart creates the SelfSigned issuer.
+		// selfsigned: no extra values needed; the chart creates the SelfSigned issuer.
 	}
 
 	return vals
+}
+
+// vipCIDR converts a bare VIP address to a /32 CIDR for MetalLB's addressPool.
+// Returns an empty string if vip is empty (none mode).
+func vipCIDR(vip string) string {
+	if vip == "" {
+		return ""
+	}
+	return vip + "/32"
 }

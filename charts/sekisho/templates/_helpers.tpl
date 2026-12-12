@@ -1,4 +1,11 @@
 {{/*
+Fully-qualified release name, truncated to 63 chars.
+*/}}
+{{- define "sekisho.fullname" -}}
+{{- printf "%s-%s" .Release.Name .Chart.Name | trunc 63 | trimSuffix "-" }}
+{{- end }}
+
+{{/*
 Common labels applied to all Sekisho resources.
 */}}
 {{- define "sekisho.labels" -}}
