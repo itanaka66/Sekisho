@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { searchPosts } from "@/lib/api";
+import { checkSearchRateLimit } from "@/lib/rate-limit";
 
 export default async function SearchPage({
   searchParams,
@@ -7,6 +9,27 @@ export default async function SearchPage({
   searchParams: { q?: string };
 }) {
   const q = (searchParams.q ?? "").trim();
+
+  // Rate-limit by client IP (X-Forwarded-For set by ingress/proxy).
+  // Single-instance guard only; M5 adds ingress-nginx limit-rpm for multi-pod.
+  const headersList = headers();
+  const rawIp =
+    headersList.get("x-forwarded-for") ??
+    headersList.get("x-real-ip") ??
+    "127.0.0.1";
+  const ip = rawIp.split(",")[0].trim();
+
+  if (q && !checkSearchRateLimit(ip)) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-8">
+        <h1 className="text-2xl font-bold mb-6">検索</h1>
+        <p className="text-amber-700 bg-amber-50 border border-amber-200 rounded px-4 py-3">
+          リクエスト数が多すぎます。しばらく経ってから再試行してください。
+        </p>
+      </div>
+    );
+  }
+
   const results = q ? await searchPosts(q) : null;
 
   return (
