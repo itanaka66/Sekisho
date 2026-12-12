@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: installer/go.mod
-          cache: false
+          cache-dependency-path: installer/go.sum
       - name: Tidy
         working-directory: installer
         run: go mod tidy
@@ -30,7 +30,7 @@ jobs:
         with:
           working-directory: installer
           version: latest
-          args: --go=1.22
+          args: --go=1.22 --timeout=5m
 
   installer-cross:
     name: Go installer cross-compile
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: installer/go.mod
-          cache: false
+          cache-dependency-path: installer/go.sum
       - name: Tidy
         working-directory: installer
         run: go mod tidy
