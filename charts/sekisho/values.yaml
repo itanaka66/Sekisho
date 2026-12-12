@@ -48,6 +48,31 @@ certManager:
   # installCRDs installs cert-manager CRDs (required on first install).
   installCRDs: true
 
+# -- Load balancer (HA entry point — M5 Otemon)
+loadBalancer:
+  # mode selects the load-balancer implementation.
+  # Allowed values: metallb | keepalived | none
+  #   metallb    — MetalLB L2 mode; allocates VIP from addressPool.
+  #                Sekisho installs MetalLB and configures IPAddressPool.
+  #   keepalived — External keepalived daemon (not managed by Sekisho).
+  #                Sekisho records the VIP address for status checks only.
+  #   none       — No VIP management; use a single node or cloud LB.
+  mode: none
+
+  metallb:
+    # enabled installs MetalLB.  Set automatically to true when mode=metallb.
+    enabled: false
+    # addressPool is the CIDR MetalLB may allocate from (e.g. "192.168.1.100/32").
+    # The installer sets this to <vip>/32 for a single-IP pool.
+    addressPool: ""
+
+  # vip is the virtual IP assigned to the Ingress load balancer.
+  # Required for metallb and keepalived modes.
+  vip: ""
+
+  # nodeCount is the number of Ingress/LB nodes used for PodAntiAffinity.
+  nodeCount: 1
+
 # -- NetworkPolicy baseline
 networkPolicy:
   # enabled applies a default-deny NetworkPolicy to sekisho-system.

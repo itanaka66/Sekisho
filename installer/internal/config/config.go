@@ -27,6 +27,15 @@ type InstallConfig struct {
 	KeyFile string
 	// DeployHonmaru controls whether the Honmaru sample app is installed.
 	DeployHonmaru bool
+
+	// LBMode is "metallb", "keepalived", or "none".
+	LBMode string
+	// VIPAddress is the virtual IP assigned to the Ingress load balancer.
+	// Required for metallb and keepalived modes.
+	VIPAddress string
+	// LBNodeCount is the number of Ingress/LB nodes used for anti-affinity scheduling.
+	LBNodeCount int
+
 	// Namespace is the target namespace for the Sekisho control plane.
 	Namespace string
 	// ChartDir is the path to the charts/sekisho directory.

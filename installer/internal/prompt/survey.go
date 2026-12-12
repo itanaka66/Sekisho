@@ -11,6 +11,8 @@ package prompt
 
 import (
 	"fmt"
+	"net"
+	"strconv"
 	"strings"
 
 	"github.com/manifoldco/promptui"
@@ -129,6 +131,54 @@ func Run(detected string) (*config.InstallConfig, error) {
 	}
 	cfg.DeployHonmaru = hon == "Yes"
 
+	// ── 5. Load balancer (HA entry point — M5 Otemon) ─────────────────────
+	lbItems := []string{
+		"none         (single node or cloud LB — no VIP management)",
+		"metallb      (MetalLB L2 mode — allocates VIP from a local address pool)",
+		"keepalived   (external keepalived — Sekisho configures VIP address only)",
+	}
+	sel = promptui.Select{Label: "Load balancer mode", Items: lbItems}
+	_, lbChoice, err := sel.Run()
+	if err != nil {
+		return nil, fmt.Errorf("load balancer mode: %w", err)
+	}
+
+	switch {
+	case strings.HasPrefix(lbChoice, "metallb"):
+		cfg.LBMode = "metallb"
+	case strings.HasPrefix(lbChoice, "keepalived"):
+		cfg.LBMode = "keepalived"
+	default:
+		cfg.LBMode = "none"
+	}
+
+	if cfg.LBMode != "none" {
+		p := promptui.Prompt{
+			Label:    "Virtual IP address (VIP) for the Ingress load balancer",
+			Validate: validateIP,
+		}
+		cfg.VIPAddress, err = p.Run()
+		if err != nil {
+			return nil, fmt.Errorf("VIP address: %w", err)
+		}
+
+		p = promptui.Prompt{
+			Label:    "Number of load balancer nodes",
+			Default:  "2",
+			Validate: validatePositiveInt,
+		}
+		nodeCountStr, err := p.Run()
+		if err != nil {
+			return nil, fmt.Errorf("LB node count: %w", err)
+		}
+		cfg.LBNodeCount, err = strconv.Atoi(strings.TrimSpace(nodeCountStr))
+		if err != nil {
+			return nil, fmt.Errorf("parse LB node count: %w", err)
+		}
+	} else {
+		cfg.LBNodeCount = 1
+	}
+
 	return cfg, nil
 }
 
@@ -138,6 +188,21 @@ func validateEmail(s string) error {
 	}
 	if !strings.Contains(s, "@") || !strings.Contains(s, ".") {
 		return fmt.Errorf("not a valid email address")
+	}
+	return nil
+}
+
+func validateIP(s string) error {
+	if net.ParseIP(strings.TrimSpace(s)) == nil {
+		return fmt.Errorf("not a valid IP address")
+	}
+	return nil
+}
+
+func validatePositiveInt(s string) error {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil || n < 1 {
+		return fmt.Errorf("must be a positive integer (got %q)", s)
 	}
 	return nil
 }
