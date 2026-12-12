@@ -30,6 +30,7 @@ jobs:
         with:
           working-directory: installer
           version: latest
+          args: --go=1.22
 
   installer-cross:
     name: Go installer cross-compile
