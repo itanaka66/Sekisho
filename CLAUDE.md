@@ -12,7 +12,7 @@ Sekisho is a Kubernetes platform installer. It provisions Ingress, TLS, and opti
 | `charts/sekisho/` | Helm 3 | Kubernetes manifests for the Sekisho control plane |
 | `charts/honmaru/` | Helm 3 | Kubernetes manifests for the Honmaru sample application |
 | `samples/honmaru/backend/` | Python 3.12 / FastAPI | Honmaru API server |
-| `samples/honmaru/frontend/` | TypeScript / Next.js 14 | Honmaru web UI |
+| `samples/honmaru/frontend/` | TypeScript / Next.js 15 | Honmaru web UI |
 | `samples/honmaru/migrate/` | Python | WordPress XML → Honmaru import scripts |
 | `docs/` | Markdown | Design, milestones, ADRs |
 | `dev/` | — | Local development helpers (kubeconfig output, seed data) |
@@ -42,8 +42,19 @@ See [docs/DESIGN.md](docs/DESIGN.md) for port assignments and service details.
 
 ### Go (installer)
 - Module path: `github.com/itanaka66/sekisho`
-- Formatter: `gofmt` (enforced in CI)
-- Linter: `golangci-lint` with default config
+- Formatter: `gofmt` (enforced in CI via `gofmt -l .`)
+- Linter: `go vet ./...` (enforced in CI)
+  > **Note — golangci-lint**: replaced by `gofmt + go vet` in CI because
+  > golangci-lint's SSA analysis of Helm v3.22.2's transitive dependency tree
+  > (~120 packages) exhausts the GitHub Actions free-runner memory (7 GB).
+  > To reinstate golangci-lint, two conditions must be met:
+  > 1. **Runner memory**: use a self-hosted runner with ≥ 16 GB RAM, or a paid
+  >    GitHub-hosted runner (`runs-on: ubuntu-latest-16core`).
+  > 2. **Linter scope**: add `installer/.golangci.yml` with `disable-all: true`
+  >    and explicitly enable only the desired linters (e.g. `gofmt`, `govet`,
+  >    `errcheck`, `ineffassign`, `staticcheck`); avoid linters that run
+  >    type-based analysis on all transitive imports (e.g. `unused`, `typecheck`
+  >    in full mode).
 - Tests: `go test ./...`
 - Error handling: explicit; never ignore returned errors
 
@@ -56,10 +67,11 @@ See [docs/DESIGN.md](docs/DESIGN.md) for port assignments and service details.
 
 ### TypeScript (Honmaru frontend)
 - Package manager: `npm`
-- Linter: ESLint with Next.js config
+- Linter: ESLint 8 with Next.js config (`eslint --ext .ts,.tsx src/`)
 - Formatter: Prettier
 - Type checking: `npm run typecheck` (tsc --noEmit)
 - Tests: Vitest
+- Next.js 15: `params` and `searchParams` are `Promise<…>` — always `await` them in Server Components; `headers()` from `next/headers` is also async
 
 ## Kubernetes conventions
 

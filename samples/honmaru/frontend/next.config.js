@@ -26,10 +26,7 @@ const nextConfig = {
 
   // sanitize-html depends on htmlparser2 (ESM-only); skip webpack bundling and
   // let Node.js resolve it natively in Server Components.
-  // (Next.js 14 uses experimental.serverComponentsExternalPackages; renamed in v15)
-  experimental: {
-    serverComponentsExternalPackages: ["sanitize-html"],
-  },
+  serverExternalPackages: ["sanitize-html"],
 
   async headers() {
     return [

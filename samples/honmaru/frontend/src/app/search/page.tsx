@@ -6,13 +6,14 @@ import { checkSearchRateLimit } from "@/lib/rate-limit";
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: { q?: string };
+  searchParams: Promise<{ q?: string }>;
 }) {
-  const q = (searchParams.q ?? "").trim();
+  const { q: qRaw } = await searchParams;
+  const q = (qRaw ?? "").trim();
 
   // Rate-limit by client IP (X-Forwarded-For set by ingress/proxy).
   // Single-instance guard only; M5 adds ingress-nginx limit-rpm for multi-pod.
-  const headersList = headers();
+  const headersList = await headers();
   const rawIp =
     headersList.get("x-forwarded-for") ??
     headersList.get("x-real-ip") ??
