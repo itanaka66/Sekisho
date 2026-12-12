@@ -8,11 +8,13 @@ export const revalidate = 60;
 export default async function PostPage({
   params,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }) {
+  const { slug } = await params;
+
   let post;
   try {
-    post = await fetchPost(params.slug);
+    post = await fetchPost(slug);
   } catch (err) {
     if (err instanceof NotFoundError) notFound();
     throw err; // non-404 errors bubble up to error.tsx
@@ -20,9 +22,9 @@ export default async function PostPage({
 
   let recommendations = null;
   try {
-    recommendations = await fetchRecommendations(params.slug);
+    recommendations = await fetchRecommendations(slug);
   } catch (err) {
-    console.error(`[PostPage] recommendations fetch failed for "${params.slug}":`, err);
+    console.error(`[PostPage] recommendations fetch failed for "${slug}":`, err);
   }
 
   const cleanHtml = sanitizePostHtml(post.body_html);

@@ -7,9 +7,10 @@ export const revalidate = 60;
 export default async function Home({
   searchParams,
 }: {
-  searchParams: { page?: string };
+  searchParams: Promise<{ page?: string }>;
 }) {
-  const page = Math.max(1, Number(searchParams.page ?? 1));
+  const { page: pageStr } = await searchParams;
+  const page = Math.max(1, Number(pageStr ?? 1));
   const data = await fetchPosts(page);
   const pages = totalPages(data.total, data.page_size);
 

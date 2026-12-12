@@ -16,16 +16,19 @@ export default async function ArchivePage({
   params,
   searchParams,
 }: {
-  params: { slug: string; term: string };
-  searchParams: { page?: string };
+  params: Promise<{ slug: string; term: string }>;
+  searchParams: Promise<{ page?: string }>;
 }) {
-  if (!VALID_TAXONOMIES.has(params.slug)) notFound();
+  const { slug, term } = await params;
+  const { page: pageStr } = await searchParams;
 
-  const page = Math.max(1, Number(searchParams.page ?? 1));
-  const data = await fetchPostsByTerm(params.slug, params.term, page);
+  if (!VALID_TAXONOMIES.has(slug)) notFound();
+
+  const page = Math.max(1, Number(pageStr ?? 1));
+  const data = await fetchPostsByTerm(slug, term, page);
   const pages = totalPages(data.total, data.page_size);
-  const label = TAXONOMY_LABELS[params.slug] ?? params.slug;
-  const termName = decodeURIComponent(params.term);
+  const label = TAXONOMY_LABELS[slug] ?? slug;
+  const termName = decodeURIComponent(term);
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
@@ -53,7 +56,7 @@ export default async function ArchivePage({
       <Pagination
         currentPage={page}
         totalPages={pages}
-        buildHref={(p) => `/${params.slug}/${params.term}?page=${p}`}
+        buildHref={(p) => `/${slug}/${term}?page=${p}`}
       />
     </div>
   );
