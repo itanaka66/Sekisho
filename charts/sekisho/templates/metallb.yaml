@@ -1,0 +1,44 @@
+{{/*
+MetalLB L2 configuration — applied as post-install/post-upgrade hooks so that
+the MetalLB controller and its CRDs are ready before these CRs are submitted.
+
+This template renders only when loadBalancer.mode == "metallb".
+*/}}
+{{- if eq .Values.loadBalancer.mode "metallb" }}
+{{- if not .Values.loadBalancer.vip }}
+  {{- fail "loadBalancer.vip must be set when loadBalancer.mode is metallb" }}
+{{- end }}
+---
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: {{ include "sekisho.fullname" . }}-vip
+  namespace: metallb-system
+  labels:
+    {{- include "sekisho.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "10"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  addresses:
+    - {{ .Values.loadBalancer.metallb.addressPool | default (printf "%s/32" .Values.loadBalancer.vip) }}
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: {{ include "sekisho.fullname" . }}-l2
+  namespace: metallb-system
+  labels:
+    {{- include "sekisho.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "10"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  ipAddressPools:
+    - {{ include "sekisho.fullname" . }}-vip
+  nodeSelectors:
+    - matchLabels:
+        sekisho.io/lb-node: "true"
+{{- end }}
